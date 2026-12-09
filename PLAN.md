@@ -26,7 +26,7 @@ A paying customer, a VAT-registered car buyer, takes a Manheim UK search export 
 ## Flow
 1. Customer uploads the export and sets filters and money values.
 2. Filter by age, mileage and make. Hide sales dated before today; mark today's "check sale time". Keep cars with no event date **(builder's call)**.
-3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days).
+3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days). DVLA allows only 2 requests a second on a new key, so its calls are paced: about 4 minutes for 500 uncached cars.
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Reviewer reads MOT advisories and grade, estimates repairs, ranks about 30 candidates.
 6. AutoTrader search for the candidates.

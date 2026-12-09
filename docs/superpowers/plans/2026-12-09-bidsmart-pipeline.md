@@ -15,7 +15,7 @@
 - Scoring points and thresholds only in `config/scoring.yaml`.
 - Every node is a plain function with its own test; tests make no live API calls.
 - Cache API responses per reg in `cache/` for 7 days.
-- About 10 lookups in parallel; retry with delay on rate limits.
+- About 10 lookups in parallel; retry with delay on rate limits. DVLA is paced to 2 requests a second.
 - AutoTrader: 1-2 at a time, a few seconds apart; on a block or CAPTCHA stop. Never work around it.
 - `data/`, `cache/` and `output/` hold customer data and are not committed.
 - Commit and push to the private `origin` after each step passes (owner's instruction, 2026-12-09).
