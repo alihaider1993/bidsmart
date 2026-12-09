@@ -93,6 +93,21 @@ def test_tests_are_parsed_oldest_first(tmp_path):
     assert result.tests[1].advisories == ()
 
 
+@pytest.mark.parametrize("types, fixed", [
+    (["PRS"], True),
+    (["PRS", "ADVISORY"], True),
+    (["PRS", "MAJOR"], False),
+    (["MAJOR"], False),
+    ([], False),
+])
+def test_fail_where_every_fault_was_fixed_at_the_station(tmp_path, types, fixed):
+    defects = [{"type": kind, "text": kind} for kind in types]
+    fake = FakeDvsa((200, vehicle(
+        mot("2025-01-01T00:00:00.000Z", result="FAILED", defects=defects))))
+
+    assert dvsa(fake, tmp_path).lookup("AB18CDE").tests[0].fixed_on_site is fixed
+
+
 def test_km_reading_is_converted(tmp_path):
     fake = FakeDvsa((200, vehicle(mot("2025-01-01T00:00:00.000Z", miles="100000", unit="KM"))))
 

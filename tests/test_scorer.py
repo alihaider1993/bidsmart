@@ -1,0 +1,197 @@
+from datetime import date, timedelta
+
+import pytest
+
+from bidsmart.scorer import load_rules, score_car
+from tests.factories import TODAY, make_car, make_dvla, make_dvsa, make_mot as mot, yearly_tests
+
+RULES = load_rules()
+
+
+def assess(car=None, dvla=None, dvsa=None):
+    return score_car(car or make_car(), dvla or make_dvla(), dvsa or make_dvsa(), TODAY, RULES)
+
+
+def test_clean_car_scores_100():
+    result = assess()
+
+    assert (result.status, result.score, result.reasons, result.flags) == ("scored", 100, [], [])
+
+
+# --- dropped ---
+
+@pytest.mark.parametrize("marker", ["Yes CAT S", "Yes CAT N"])
+def test_write_off_is_dropped(marker):
+    result = assess(make_car(vcar=marker))
+
+    assert result.status == "dropped"
+    assert marker in result.reasons[0]
+
+
+def test_export_marker_is_dropped():
+    assert assess(dvla=make_dvla(marked_for_export=True)).status == "dropped"
+
+
+def test_mot_mileage_going_down_is_dropped_and_shows_readings():
+    tests = [mot(date(2025, 9, 20), 52_000), mot(date(2026, 9, 20), 50_999)]
+
+    result = assess(dvsa=make_dvsa(tests))
+
+    assert result.status == "dropped"
+    assert "52,000" in result.reasons[0] and "50,999" in result.reasons[0]
+
+
+def test_mot_mileage_down_1000_is_allowed():
+    tests = [mot(date(2025, 9, 20), 52_000), mot(date(2026, 9, 20), 51_000)]
+
+    assert assess(dvsa=make_dvsa(tests)).status == "scored"
+
+
+def test_test_without_a_reading_is_not_a_drop():
+    tests = [mot(date(2024, 9, 20), 45_000), mot(date(2025, 9, 20), None),
+             mot(date(2026, 9, 20), 59_000)]
+
+    assert assess(dvsa=make_dvsa(tests)).status == "scored"
+
+
+def test_odometer_below_latest_mot_is_dropped():
+    result = assess(make_car(odometer_miles=57_999))
+
+    assert result.status == "dropped"
+    assert "57,999" in result.reasons[0] and "59,000" in result.reasons[0]
+
+
+def test_odometer_1000_below_latest_mot_is_allowed():
+    assert assess(make_car(odometer_miles=58_000)).status == "scored"
+
+
+def test_dropped_beats_unverified():
+    assert assess(make_car(vcar="Yes CAT S", grade=None)).status == "dropped"
+
+
+# --- unverified ---
+
+@pytest.mark.parametrize("changes", [
+    {"car": make_car(grade=None)},
+    {"car": make_car(odometer_miles=None)},
+    {"dvla": make_dvla(ok=False, error="Vehicle not found by DVLA")},
+    {"dvsa": make_dvsa([], ok=False, error="Vehicle not found by DVSA")},
+])
+def test_missing_information_is_unverified(changes):
+    result = assess(**changes)
+
+    assert (result.status, result.score) == ("unverified", None)
+    assert result.reasons
+
+
+# --- flags ---
+
+def test_colour_mismatch_and_missing_v5_are_flagged_not_dropped():
+    result = assess(make_car(v5="None"), dvla=make_dvla(colour="RED"))
+
+    assert (result.status, result.score) == ("scored", 100)
+    assert len(result.flags) == 2
+
+
+def test_paint_name_matching_dvla_colour_is_not_flagged():
+    assert assess(make_car(colour="MAGNETIC GREY")).flags == []
+
+
+def test_sale_today_is_flagged():
+    assert "today" in assess(make_car(event_date=TODAY)).flags[0].lower()
+
+
+# --- points ---
+
+def test_new_car_with_no_mot_loses_nothing():
+    car = make_car(reg_date=date(2024, 7, 31), mot_expiry=None, odometer_miles=20_000)
+
+    assert assess(car, dvsa=make_dvsa([])).score == 100
+
+
+def test_old_car_with_no_mot_history_loses_for_the_gap():
+    assert assess(dvsa=make_dvsa([])).score == 90
+
+
+@pytest.mark.parametrize("grade, score", [(3, 100), (4, 85), (5, 75)])
+def test_grade(grade, score):
+    assert assess(make_car(grade=grade)).score == score
+
+
+def test_two_fails_in_three_years():
+    fails = [mot(date(2025, 9, 19), 52_000, passed=False),
+             mot(date(2026, 9, 19), 59_000, passed=False)]
+
+    assert assess(dvsa=make_dvsa(yearly_tests() + fails)).score == 85
+
+
+def test_fail_fixed_on_site_does_not_count():
+    fails = [mot(date(2025, 9, 19), 52_000, passed=False),
+             mot(date(2026, 9, 19), 59_000, passed=False, fixed_on_site=True)]
+
+    assert assess(dvsa=make_dvsa(yearly_tests() + fails)).score == 100
+
+
+def test_fails_older_than_three_years_do_not_count():
+    fails = [mot(date(2021, 9, 19), 22_000, passed=False),
+             mot(date(2022, 9, 19), 30_000, passed=False)]
+
+    assert assess(dvsa=make_dvsa(yearly_tests() + fails)).score == 100
+
+
+@pytest.mark.parametrize("repeated, score", [(1, 90), (2, 80), (3, 80)])
+def test_advisory_repeated_across_years(repeated, score):
+    texts = ["Brake pipe corroded", "Tyre worn", "Exhaust blowing"][:repeated]
+    tests = yearly_tests()
+    tests[-2:] = [mot(date(2025, 9, 20), 52_000, advisories=texts),
+                  mot(date(2026, 9, 20), 59_000, advisories=texts)]
+
+    assert assess(dvsa=make_dvsa(tests)).score == score
+
+
+def test_gap_between_tests():
+    tests = [t for t in yearly_tests() if t.date.year != 2024]  # 24 months without one
+
+    assert assess(dvsa=make_dvsa(tests)).score == 90
+
+
+def test_no_test_for_a_long_time_is_a_gap():
+    assert assess(dvsa=make_dvsa(yearly_tests()[:4])).score == 90  # last test Sept 2024
+
+
+def test_covid_extension_is_not_a_gap():
+    car = make_car(reg_date=date(2016, 6, 12))
+    tests = [mot(date(2018, 6, 12)), mot(date(2019, 6, 12)), mot(date(2020, 12, 21))]
+    tests += [mot(date(year, 12, 10)) for year in range(2021, 2027)]
+
+    assert assess(car, dvsa=make_dvsa(tests)).score == 100
+
+
+def test_odometer_not_warranted():
+    assert assess(make_car(odometer_warranted=False)).score == 90
+
+
+@pytest.mark.parametrize("services", [None, 0])
+def test_no_service_history(services):
+    assert assess(make_car(services=services)).score == 90
+
+
+def test_high_annual_mileage():
+    assert assess(make_car(odometer_miles=130_000)).score == 90
+
+
+@pytest.mark.parametrize("keepers, score", [(3, 100), (4, 95), (6, 85)])
+def test_keepers_over_three(keepers, score):
+    assert assess(make_car(keepers=keepers)).score == score
+
+
+@pytest.mark.parametrize("days, score", [(-1, 95), (30, 95), (31, 100)])
+def test_mot_due_soon(days, score):
+    assert assess(make_car(mot_expiry=TODAY + timedelta(days=days))).score == score
+
+
+def test_points_add_up_with_a_reason_each():
+    result = assess(make_car(grade=5, keepers=4, services=None))
+
+    assert result.score == 60
+    assert len(result.reasons) == 3

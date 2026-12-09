@@ -56,7 +56,7 @@ Convert units before comparing mileages, and show the readings behind any drop.
 
 **Unverified (separate list, never ranked with checked cars):** no grade, no odometer, or a DVLA/DVSA lookup that failed. A car under 3 years old with no MOT history is not a failed lookup.
 
-**Points off (start at 100):** grade 4 -15, grade 5 -25; 2+ MOT fails in 3 years -15; same advisory 2+ years -10 each (max -20); MOT history gap -10 (over 18 months between tests, **builder's call**); odometer not warranted -10; no service history -10; over 15,000 miles a year -10; each keeper over 3 -5; MOT due within 30 days -5.
+**Points off (start at 100):** grade 4 -15, grade 5 -25; 2+ MOT fails in 3 years -15 (fails fixed at the test station do not count); same advisory 2+ years -10 each (max -20); MOT history gap -10 (over 18 months between tests or since the last one, allowing for the 2020 Covid extension, **builder's call**); odometer not warranted -10; no service history -10; over 15,000 miles a year -10; each keeper over 3 -5; MOT due within 30 days -5.
 
 Cars under 3 years old (from Reg Date) are MOT exempt: no points off for missing MOT history.
 

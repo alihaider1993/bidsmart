@@ -29,6 +29,7 @@ class MotTest:
     passed: bool
     miles: int | None
     advisories: tuple[str, ...]
+    fixed_on_site: bool = False  # failed, but every fault was put right there
 
 
 @dataclass(frozen=True)
@@ -127,14 +128,18 @@ def _result(data: dict) -> DvsaResult:
 
 
 def _test(raw: dict) -> MotTest:
+    passed = raw.get("testResult") == "PASSED"
+    defects = raw.get("defects") or []
+    types = {defect.get("type") for defect in defects}
     return MotTest(
         date=date.fromisoformat(raw["completedDate"][:10]),
-        passed=raw.get("testResult") == "PASSED",
+        passed=passed,
         miles=_miles(raw),
         advisories=tuple(
-            defect["text"] for defect in raw.get("defects") or []
-            if defect.get("type") in ADVISORY_TYPES
+            defect["text"] for defect in defects if defect.get("type") in ADVISORY_TYPES
         ),
+        # PRS is DVSA's "pass after rectification at the station".
+        fixed_on_site=not passed and "PRS" in types and types <= {"PRS", *ADVISORY_TYPES},
     )
 
 

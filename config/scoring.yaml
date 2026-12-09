@@ -1,0 +1,47 @@
+# Points and thresholds. Every car starts at 100.
+
+# Dropped if a mileage is out by more than this (miles).
+mileage_tolerance: 1000
+
+grade_points:
+  4: 15
+  5: 25
+
+# Fails put right at the test station do not count.
+mot_fails:
+  count: 2
+  years: 3
+  points: 15
+
+repeat_advisory:
+  years: 2
+  points_each: 10
+  max_points: 20
+
+mot_gap:
+  days: 548          # about 18 months
+  points: 10
+  # MOTs due in this window were extended by 6 months (Covid).
+  extension_due_from: 2020-03-30
+  extension_due_to: 2020-07-31
+  extension_days: 183
+
+mot_exempt_years: 3
+not_warranted_points: 10
+no_service_points: 10
+
+high_mileage:
+  miles_per_year: 15000
+  points: 10
+
+keepers:
+  allowed: 3
+  points_each: 5
+
+mot_due:
+  days: 30
+  points: 5
+
+v5_held:
+  - With Manheim
+  - Copy with Manheim

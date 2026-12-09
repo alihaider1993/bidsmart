@@ -1,0 +1,156 @@
+"""Decide whether a car is dropped, unverified, or scored out of 100."""
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Literal
+
+import yaml
+
+from bidsmart.dvla import DvlaResult
+from bidsmart.dvsa import DvsaResult, MotTest
+from bidsmart.filters import age_in_years
+from bidsmart.models import Car
+
+RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "scoring.yaml"
+
+
+@dataclass(frozen=True)
+class Assessment:
+    status: Literal["scored", "dropped", "unverified"]
+    score: int | None = None
+    reasons: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
+
+
+def load_rules(path: Path = RULES_PATH) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def score_car(car: Car, dvla: DvlaResult, dvsa: DvsaResult, today: date, rules: dict) -> Assessment:
+    flags = _flags(car, dvla, today, rules)
+    drops = _drop_reasons(car, dvla, dvsa, rules)
+    if drops:
+        return Assessment("dropped", reasons=drops, flags=flags)
+    unknown = _unverified_reasons(car, dvla, dvsa)
+    if unknown:
+        return Assessment("unverified", reasons=unknown, flags=flags)
+    penalties = _penalties(car, dvsa.tests, today, rules)
+    score = max(100 - sum(points for points, _ in penalties), 0)
+    return Assessment("scored", score, [f"{why} (-{points})" for points, why in penalties], flags)
+
+
+def _drop_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult, rules: dict) -> list[str]:
+    reasons = []
+    if car.vcar and car.vcar != "No":
+        reasons.append(f"Write-off marker: {car.vcar}")
+    if dvla.ok and dvla.marked_for_export:
+        reasons.append("DVLA shows it is marked for export")
+
+    tolerance = rules["mileage_tolerance"]
+    readings = [test for test in dvsa.tests if test.miles is not None]
+    highest = None
+    for test in readings:
+        if highest and test.miles < highest.miles - tolerance:
+            reasons.append(
+                f"MOT mileage went down: {highest.miles:,} on {highest.date:%d/%m/%Y}, "
+                f"then {test.miles:,} on {test.date:%d/%m/%Y}")
+            break
+        if highest is None or test.miles > highest.miles:
+            highest = test
+
+    if readings and car.odometer_miles is not None:
+        latest = readings[-1]
+        if car.odometer_miles < latest.miles - tolerance:
+            reasons.append(
+                f"Listed odometer {car.odometer_miles:,} is below the MOT reading of "
+                f"{latest.miles:,} on {latest.date:%d/%m/%Y}")
+    return reasons
+
+
+def _unverified_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult) -> list[str]:
+    reasons = []
+    if car.grade is None:
+        reasons.append("No vehicle grade in the listing")
+    if car.odometer_miles is None:
+        reasons.append("No odometer reading in the listing")
+    if not dvla.ok:
+        reasons.append(dvla.error or "DVLA check failed")
+    if not dvsa.ok:
+        reasons.append(dvsa.error or "MOT history check failed")
+    return reasons
+
+
+def _flags(car: Car, dvla: DvlaResult, today: date, rules: dict) -> list[str]:
+    flags = []
+    if dvla.colour and car.colour and dvla.colour not in car.colour:
+        flags.append(f"Colour differs: listed {car.colour}, DVLA says {dvla.colour}")
+    if car.v5 not in rules["v5_held"]:
+        flags.append("V5 is not held by Manheim")
+    if car.event_date == today:
+        flags.append("Sale is today: check the time")
+    return flags
+
+
+def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -> list[tuple[int, str]]:
+    found = []
+    age = age_in_years(car, today)
+
+    if car.grade in rules["grade_points"]:
+        found.append((rules["grade_points"][car.grade], f"Grade {car.grade}"))
+
+    fail_rule = rules["mot_fails"]
+    since = today - timedelta(days=round(fail_rule["years"] * 365.25))
+    fails = [t for t in tests if not t.passed and not t.fixed_on_site and t.date >= since]
+    if len(fails) >= fail_rule["count"]:
+        found.append((fail_rule["points"], f"{len(fails)} MOT fails in {fail_rule['years']} years"))
+
+    advisory_rule = rules["repeat_advisory"]
+    years_seen = defaultdict(set)
+    for test in tests:
+        for text in test.advisories:
+            years_seen[text].add(test.date.year)
+    repeated = [text for text, years in years_seen.items() if len(years) >= advisory_rule["years"]]
+    left = advisory_rule["max_points"]
+    for text in repeated:
+        points = min(advisory_rule["points_each"], left)
+        if points:
+            found.append((points, f"Repeated advisory: {text}"))
+            left -= points
+
+    if age >= rules["mot_exempt_years"] and _has_gap(tests, today, rules["mot_gap"]):
+        found.append((rules["mot_gap"]["points"], "Gap in MOT history"))
+    if not car.odometer_warranted:
+        found.append((rules["not_warranted_points"], "Odometer not warranted"))
+    if not car.services:
+        found.append((rules["no_service_points"], "No service history"))
+
+    mileage_rule = rules["high_mileage"]
+    if car.odometer_miles / max(age, 1) > mileage_rule["miles_per_year"]:
+        found.append((mileage_rule["points"],
+                      f"Over {mileage_rule['miles_per_year']:,} miles a year"))
+
+    keeper_rule = rules["keepers"]
+    extra = (car.keepers or 0) - keeper_rule["allowed"]
+    if extra > 0:
+        found.append((extra * keeper_rule["points_each"], f"{car.keepers} keepers"))
+
+    due_rule = rules["mot_due"]
+    if car.mot_expiry and (car.mot_expiry - today).days <= due_rule["days"]:
+        found.append((due_rule["points"], f"MOT due {car.mot_expiry:%d/%m/%Y}"))
+    return found
+
+
+def _has_gap(tests: tuple[MotTest, ...], today: date, rule: dict) -> bool:
+    """Too long between one MOT and the next, or since the last one."""
+    if not tests:
+        return True
+    dates = [test.date for test in tests] + [today]
+    for earlier, later in zip(dates, dates[1:]):
+        allowed = rule["days"]
+        due = earlier + timedelta(days=365)
+        if rule["extension_due_from"] <= due <= rule["extension_due_to"]:
+            allowed += rule["extension_days"]
+        if (later - earlier).days > allowed:
+            return True
+    return False
