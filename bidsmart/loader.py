@@ -6,9 +6,7 @@ from zipfile import BadZipFile
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
-from bidsmart.models import Car
-
-KM_TO_MILES = 0.621371
+from bidsmart.models import KM_TO_MILES, Car
 
 REQUIRED = ("Reg No.", "Reg Date", "Manufacturer", "Model", "Odometer",
             "Odometer unit", "Odometer warranted", "Vehicle Grade", "VCar")

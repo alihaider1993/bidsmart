@@ -120,6 +120,7 @@ Build one at a time; do not start the next until the check passes.
 bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, reviewer.py, autotrader.py, money.py, output.py, graph.py), app.py, config/, tests/, data/, cache/, output/
 
 ## Before handover
+- DVSA revokes an API key unused for 90 days, and the client secret expires every 2 years. The handover notes must say so.
 - Test the installer on a PC with Windows Smart App Control on. It blocks some unsigned Python files (it blocked pandas 3.1.2 during setup).
 - Accountant confirms the VAT formulas.
 - Check whether AutoTrader van prices include VAT (during step 9).

@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import date
 
+KM_TO_MILES = 0.621371
 
 @dataclass(frozen=True, kw_only=True)
 class Car:
