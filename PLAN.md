@@ -2,6 +2,13 @@
 
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
+## Where we are (end of 2026-12-09)
+- Steps 1-7 done and pushed; 102 tests pass. First 100 cars of the 500-car export: 92 scored, 7 dropped, 1 filtered.
+- Next: write the task plan for steps 8-13, then build step 8 (reviewer).
+- Waiting on the owner: should non-fault MOT notes (for example "child seat fitted") be ignored in repeated advisories? Recommended: yes.
+- Waiting on the owner: check LL72FZB on GOV.UK (listed 18,326 miles, MOT reading 74,274 on 18/09/2026).
+- Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx" --limit 100`; tests: `.venv\Scripts\python.exe -m pytest -q`.
+
 ## Purpose
 A paying customer, a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which 10-20 are worth bidding on and the most to bid on each. They run the tool themselves.
 
