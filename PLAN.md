@@ -69,6 +69,11 @@ Customer sets: minimum age/maximum age, maximum mileage, makes to include or exc
 - Fewer than 5 matches: "low confidence".
 - No result: the customer can type a price and the max bid is recalculated.
 
+### Test result (step 2, 2026-12-09)
+- Three searches in a visible Playwright browser returned prices with no block or CAPTCHA. This does not show how 30 searches in a run will be treated, or a headless browser.
+- 24-26 adverts read per search, out of 189-390 results (first page only). Medians: Kuga £8,997, Corsa £7,840, Qashqai £9,650.
+- For step 9: reject cookies; skip adverts marked "Ad"; the search does not match trim or engine size; first-page results depend on sort order and postcode.
+
 ## Money
 **Selling price** = median asking price minus the asking-price discount.
 

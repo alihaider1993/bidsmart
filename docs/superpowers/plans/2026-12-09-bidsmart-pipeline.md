@@ -18,7 +18,7 @@
 - About 10 lookups in parallel; retry with delay on rate limits.
 - AutoTrader: 1-2 at a time, a few seconds apart; on a block or CAPTCHA stop. Never work around it.
 - `data/`, `cache/` and `output/` hold customer data and are not committed.
-- Commit only when the owner has asked for commits.
+- Commit and push to the private `origin` after each step passes (owner's instruction, 2026-12-09).
 
 ## Review Focus
 1. Uploaded file is not a Manheim export: a clear error, not an empty shortlist (Task 3).
