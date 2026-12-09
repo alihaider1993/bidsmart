@@ -1,0 +1,97 @@
+"""The pipeline: load the export, filter it, then check and score each car in parallel."""
+import operator
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Annotated, Literal, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
+
+from bidsmart.dvla import DvlaAuthError, DvlaResult
+from bidsmart.dvsa import DvsaAuthError, DvsaResult
+from bidsmart.filters import Filters, exclusion_reason
+from bidsmart.loader import load_export
+from bidsmart.models import Car
+from bidsmart.scorer import load_rules, score_car
+
+
+@dataclass(frozen=True)
+class Result:
+    car: Car
+    status: Literal["filtered", "scored", "dropped", "unverified"]
+    score: int | None = None
+    reasons: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
+
+
+class State(TypedDict):
+    to_check: list[tuple[int, Car]]
+    # (row number, result), added to by every parallel check
+    results: Annotated[list[tuple[int, Result]], operator.add]
+
+
+class CheckState(TypedDict):
+    position: int
+    car: Car
+
+
+def run_pipeline(
+    path: Path,
+    filters: Filters,
+    today: date,
+    dvla: Callable[[str], DvlaResult],
+    dvsa: Callable[[str], DvsaResult],
+    max_concurrency: int = 10,
+    limit: int | None = None,
+) -> list[Result]:
+    """One result for every car in the export, in the export's order."""
+    rules = load_rules()
+
+    def load(state: State) -> dict:
+        to_check, filtered = [], []
+        for position, car in enumerate(load_export(path)[:limit]):
+            reason = exclusion_reason(car, filters, today)
+            if reason:
+                filtered.append((position, Result(car, "filtered", reasons=[reason])))
+            else:
+                to_check.append((position, car))
+        return {"to_check": to_check, "results": filtered}
+
+    def fan_out(state: State) -> list[Send] | str:
+        sends = [Send("check", {"position": position, "car": car})
+                 for position, car in state["to_check"]]
+        return sends or END
+
+    def check(state: CheckState) -> dict:
+        car = state["car"]
+        assessment = score_car(
+            car,
+            _safely(dvla, car.reg, DvlaResult, "DVLA check failed"),
+            _safely(dvsa, car.reg, DvsaResult, "MOT history check failed"),
+            today, rules)
+        result = Result(car, assessment.status, assessment.score,
+                        assessment.reasons, assessment.flags)
+        return {"results": [(state["position"], result)]}
+
+    builder = StateGraph(State)
+    builder.add_node("load", load)
+    builder.add_node("check", check)
+    builder.add_edge(START, "load")
+    builder.add_conditional_edges("load", fan_out, ["check", END])
+    builder.add_edge("check", END)
+
+    final = builder.compile().invoke(
+        {"to_check": [], "results": []}, {"max_concurrency": max_concurrency})
+    return [result for _, result in sorted(final["results"], key=lambda item: item[0])]
+
+
+def _safely(lookup: Callable, reg: str, failed: type, message: str):
+    """One car's lookup error must not end the run; a rejected key must."""
+    try:
+        return lookup(reg)
+    except (DvlaAuthError, DvsaAuthError):
+        raise
+    except Exception as error:
+        return failed(ok=False, error=f"{message} ({type(error).__name__})")

@@ -1,0 +1,99 @@
+from datetime import timedelta
+
+import openpyxl
+import pytest
+
+from bidsmart.dvla import DvlaAuthError
+from bidsmart.filters import Filters
+from bidsmart.graph import run_pipeline
+from tests.factories import TODAY, make_dvla, make_dvsa
+from tests.test_loader import HEADERS, ROW
+
+
+def export(tmp_path, *changes):
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.append(["Please note: You can only download a maximum of 500 vehicles"])
+    sheet.append(HEADERS)
+    sheet.append(["Keys" if name == "Number Of" else None for name in HEADERS])
+    for change in changes:
+        row = {**ROW, "Event date": "", **change}
+        sheet.append([row.get(name) for name in HEADERS])
+    path = tmp_path / "export.xlsx"
+    book.save(path)
+    return path
+
+
+def run(path, dvla=lambda reg: make_dvla(), dvsa=lambda reg: make_dvsa(), **options):
+    return run_pipeline(path, options.pop("filters", Filters()), TODAY, dvla, dvsa, **options)
+
+
+def cars(count, **extra):
+    return [{"Reg No.": f"AA{number:02d}AAA", **extra} for number in range(count)]
+
+
+def test_every_car_has_one_result_in_export_order(tmp_path):
+    path = export(tmp_path, *cars(25))
+
+    results = run(path)
+
+    assert [r.car.reg for r in results] == [f"AA{number:02d}AAA" for number in range(25)]
+
+
+def test_each_status_is_reported(tmp_path):
+    past = (TODAY - timedelta(days=1)).strftime("%d/%m/%Y")
+    path = export(
+        tmp_path, {"Reg No.": "SCORED"}, {"Reg No.": "DROPPED", "VCar": "Yes CAT S"},
+        {"Reg No.": "UNKNOWN", "Vehicle Grade": ""}, {"Reg No.": "PAST", "Event date": past})
+
+    results = run(path)
+
+    assert [r.status for r in results] == ["scored", "dropped", "unverified", "filtered"]
+    assert results[0].score is not None
+    assert all(r.reasons for r in results[1:])
+
+
+def test_filtered_cars_are_not_looked_up(tmp_path):
+    asked = []
+    path = export(tmp_path, {"Reg No.": "KEEP"}, {"Reg No.": "SKIP", "Manufacturer": "KIA"})
+
+    def dvla(reg):
+        asked.append(reg)
+        return make_dvla()
+
+    run(path, dvla=dvla, filters=Filters(exclude_makes=("kia",)))
+
+    assert asked == ["KEEP"]
+
+
+def test_all_cars_filtered_still_returns_them(tmp_path):
+    path = export(tmp_path, *cars(3))
+
+    results = run(path, filters=Filters(exclude_makes=("ford",)))
+
+    assert [r.status for r in results] == ["filtered"] * 3
+
+
+def test_lookup_that_raises_makes_only_that_car_unverified(tmp_path):
+    path = export(tmp_path, {"Reg No.": "GOOD"}, {"Reg No.": "BOOM"})
+
+    def dvsa(reg):
+        if reg == "BOOM":
+            raise ValueError("unexpected response")
+        return make_dvsa()
+
+    results = run(path, dvsa=dvsa)
+
+    assert [r.status for r in results] == ["scored", "unverified"]
+
+
+def test_rejected_key_stops_the_run(tmp_path):
+    def dvla(reg):
+        raise DvlaAuthError("DVLA rejected the API key.")
+
+    with pytest.raises(DvlaAuthError):
+        run(export(tmp_path, *cars(3)), dvla=dvla)
+
+
+def test_limit_takes_the_first_cars(tmp_path):
+    assert len(run(export(tmp_path, *cars(5)), limit=2)) == 2
