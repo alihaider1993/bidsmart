@@ -1,4 +1,5 @@
 """The Excel file the customer takes to the sale."""
+from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -6,6 +7,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
+from bidsmart.dvsa import mot_expiry
 from bidsmart.graph import Result
 from bidsmart.motfails import advisory_summary, fail_summary
 from bidsmart.ranking import load_money_rules
@@ -13,7 +15,7 @@ from bidsmart.shortlist import Line, Shortlist
 
 CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
-    "Max bid", "Selling price", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
     "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
@@ -23,7 +25,7 @@ MONEY_HEADINGS = {
 # Column widths in characters; anything longer wraps. Unlisted columns get 9.
 WIDTHS = {
     "Reg": 10, "Make": 11, "Model": 13, "Derivative": 24, "Gearbox": 10, "Year": 6, "Miles": 8,
-    "Max bid": 9, "MOT fails": 34, "MOT advisories": 70, "Why": 30, "Note": 24,
+    "Max bid": 9, "MOT expiry": 11, "MOT fails": 34, "MOT advisories": 70, "Why": 30, "Note": 24,
     "Points off": 30, "Check": 22, "AutoTrader median": 11, "Price confidence": 11,
     "Grade": 11, "VAT": 11, "Score": 6, "Lot": 6, "Colour": 9, "Location": 13,
     "Sale date": 11, "Vendor": 16}
@@ -46,12 +48,12 @@ def write_excel(
     _shortlist_sheet(book.active, shortlist.cars)
     _bid_sheet(book.create_sheet("Not graded"), shortlist.not_graded)
     _table(book.create_sheet("Not shortlisted"),
-           CAR_HEADINGS + ["Why", "Selling price", "MOT fails", "MOT advisories"],
+           CAR_HEADINGS + ["Why", "Selling price", "MOT expiry", "MOT fails", "MOT advisories"],
            [_car(line.result) + [line.note, line.bid.selling if line.bid else None,
                                  *_mot(line.result)]
             for line in shortlist.left_out])
     for title, results in (("Unverified", unverified), ("Dropped", dropped)):
-        _table(book.create_sheet(title), CAR_HEADINGS + ["Why", "MOT fails", "MOT advisories"],
+        _table(book.create_sheet(title), CAR_HEADINGS + ["Why", "MOT expiry", "MOT fails", "MOT advisories"],
                [_car(result) + ["; ".join(result.reasons), *_mot(result)]
                 for result in results])
     notes = book.create_sheet("Notes")
@@ -108,9 +110,10 @@ def _shortlist_row(line: Line) -> list:
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]
 
 
-def _mot(result: Result) -> list[str]:
-    """The "MOT fails" and "MOT advisories" cells."""
-    return [fail_summary(result.mot), advisory_summary(result.mot)]
+def _mot(result: Result) -> list:
+    """The "MOT expiry", "MOT fails" and "MOT advisories" cells."""
+    return [mot_expiry(result.car.mot_expiry, result.mot),
+            fail_summary(result.mot), advisory_summary(result.mot)]
 
 
 def _car(result: Result) -> list:
@@ -135,5 +138,7 @@ def _append(sheet, values: list) -> None:
     sheet.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
     for cell in sheet[sheet.max_row]:
         cell.alignment = WRAP
+        if isinstance(cell.value, date):
+            cell.number_format = "dd/mm/yyyy"
         if isinstance(cell.value, str):
             cell.data_type = "s"

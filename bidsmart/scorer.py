@@ -12,7 +12,7 @@ from typing import Literal
 import yaml
 
 from bidsmart.dvla import DvlaResult
-from bidsmart.dvsa import DvsaResult, MotTest
+from bidsmart.dvsa import DvsaResult, MotTest, mot_expiry
 from bidsmart.filters import age_in_years
 from bidsmart.models import Car
 from bidsmart.motfails import short_advisory
@@ -142,9 +142,10 @@ def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -
         found.append((extra * keeper_rule["points_each"], f"{car.keepers} keepers"))
 
     due_rule = rules["mot_due"]
-    if car.mot_expiry and (car.mot_expiry - today).days <= due_rule["days"]:
-        state = "expired" if car.mot_expiry < today else "due"
-        found.append((due_rule["points"], f"MOT {state} {car.mot_expiry:%d/%m/%Y}"))
+    expiry = mot_expiry(car.mot_expiry, tests)
+    if expiry and (expiry - today).days <= due_rule["days"]:
+        state = "expired" if expiry < today else "due"
+        found.append((due_rule["points"], f"MOT {state} {expiry:%d/%m/%Y}"))
     return found
 
 

@@ -258,3 +258,12 @@ def test_repeated_advisory_is_described_in_a_few_words():
     result = assess(dvsa=make_dvsa(tests))
 
     assert "Repeated advisory: Brake pads wearing thin (-10)" in result.reasons
+
+
+def test_mot_renewed_since_the_export_is_not_counted_as_due():
+    tests = yearly_tests()
+    tests[-1] = replace(tests[-1], expires=date(2027, 9, 19))
+
+    result = assess(car=make_car(mot_expiry=date(2026, 12, 20)), dvsa=make_dvsa(tests))
+
+    assert not any(reason.startswith(("MOT due", "MOT expired")) for reason in result.reasons)

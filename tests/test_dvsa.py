@@ -187,3 +187,12 @@ def test_every_fault_is_kept_with_its_type(tmp_path):
     (test,) = dvsa(None, tmp_path).lookup("AB18CDE").tests
 
     assert test.defects == (("DANGEROUS", "Tyre cords exposed"), ("ADVISORY", "Brake pipe corroded"))
+
+
+def test_expiry_date_is_read_from_a_pass(tmp_path):
+    passed = {**mot("2025-03-04T10:00:00Z"), "expiryDate": "2026-03-03"}
+    failed = mot("2026-03-01T10:00:00Z", result="FAILED")
+
+    result = dvsa(FakeDvsa((200, vehicle(passed, failed))), tmp_path).lookup("AB18CDE")
+
+    assert [test.expires for test in result.tests] == [date(2026, 3, 3), None]

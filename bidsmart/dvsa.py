@@ -31,6 +31,7 @@ class MotTest:
     advisories: tuple[str, ...]
     fixed_on_site: bool = False  # failed, but every fault was put right there
     defects: tuple[tuple[str, str], ...] = ()  # every fault: (DVSA type, text)
+    expires: date | None = None  # only a pass has one
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,12 @@ class DvsaClient:
             return self._token
 
 
+def mot_expiry(export_date: date | None, tests: tuple[MotTest, ...]) -> date | None:
+    """The latest known, as the MOT may have been renewed since the export."""
+    dates = [export_date, *(test.expires for test in tests)]
+    return max((day for day in dates if day), default=None)
+
+
 def _result(data: dict) -> DvsaResult:
     # A vehicle too new for an MOT has no "motTests" at all.
     tests = sorted(data.get("motTests") or [], key=lambda test: test["completedDate"])
@@ -142,6 +149,7 @@ def _test(raw: dict) -> MotTest:
         # PRS is DVSA's "pass after rectification at the station".
         fixed_on_site=not passed and "PRS" in types and types <= {"PRS", *ADVISORY_TYPES},
         defects=tuple((defect.get("type") or "", defect.get("text") or "") for defect in defects),
+        expires=date.fromisoformat(raw["expiryDate"][:10]) if raw.get("expiryDate") else None,
     )
 
 

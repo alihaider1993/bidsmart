@@ -177,3 +177,26 @@ def test_cells_are_compact_with_a_wide_advisories_column(tmp_path):
         assert widths["MOT advisories"] >= 60, name
         assert all(cell.alignment.wrap_text and cell.alignment.vertical == "top"
                    for row in sheet.iter_rows() for cell in row), name
+
+
+def test_every_car_list_has_mot_expiry_right_before_mot_fails(tmp_path):
+    history = (MotTest(date(2026, 11, 2), True, 50_000, (), expires=date(2027, 11, 1)),)
+    car = line("A")
+    car = replace(car, result=replace(car.result, car=make_car(reg="A", mot_expiry=date(2026, 12, 1)),
+                                      mot=history))
+    left = Line(Result(make_car(reg="L", mot_expiry=date(2027, 3, 5)), "scored", 100), note="Over")
+    drop = Result(make_car(reg="D", mot_expiry=None), "dropped", reasons=["Write-off"])
+    path = tmp_path / "shortlist.xlsx"
+    write_excel(Shortlist([car], [left], [car]), [drop], [drop], path)
+
+    book = openpyxl.load_workbook(path)
+
+    expected = {"Shortlist": (2, date(2027, 11, 1)), "Not graded": (1, date(2027, 11, 1)),
+                "Not shortlisted": (1, date(2027, 3, 5)), "Unverified": (1, None), "Dropped": (1, None)}
+    for name, (row, expiry) in expected.items():
+        sheet = book[name]
+        column = [cell.value for cell in sheet[1]].index("MOT fails")  # 1-based: the one before
+        cell = sheet.cell(row + 1, column)
+        assert sheet.cell(1, column).value == "MOT expiry", name
+        assert (cell.value.date() if cell.value else None) == expiry, name
+        assert expiry is None or cell.number_format == "dd/mm/yyyy", name

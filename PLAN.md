@@ -37,7 +37,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
-7. Calculate max bids, apply the max bid limit, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
+7. Calculate max bids, apply the max bid limit, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
 
 If the bid limit or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
 
