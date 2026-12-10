@@ -63,9 +63,9 @@
 **Produces:**
 - `Settings(transport: int = 200, preparation: int = 300, discount: float = 0.05, max_selling_price: int | None = 10000, postcode: str)`; profit and fee bands added to `config/money.yaml`.
 - `Bid(selling: int, profit: int, buyer_fee: int, repairs: int, transport: int, preparation: int, max_bid: int | None)`; `max_bid(median: int, repairs: int, vat: str, settings: Settings, rules: dict) -> Bid`. Round down to whole pounds; None when zero or less. Unknown VAT marker raises `ValueError`.
-- `Line(result: Result, repairs: int, price: Price | None, bid: Bid | None, note: str | None)`; `build_shortlist(ranked: list[Result], price: Callable[[Car], Price], settings, rules, size: int = 20, max_searches: int = 40) -> list[Line]`. Cars whose selling price is over `max_selling_price` are left out. The result is ordered with selling prices under `lower_section_below` first, and `write_excel` and the page show those two sections.
+- `Line(result: Result, repairs: int, price: Price | None, bid: Bid | None, note: str | None)`; `build_shortlist(ranked: list[Result], price: Callable[[Car], Price], settings, rules, size: int = 20, max_searches: int = 40) -> Shortlist(cars: list[Line], left_out: list[Line])`. Cars whose selling price is over `max_selling_price` are left out. The result is ordered with selling prices under `lower_section_below` first, and `write_excel` and the page show those two sections.
 - `reprice(line: Line, typed_price: int, settings, rules) -> Line`.
-- `write_excel(shortlist: list[Line], unverified: list[Result], dropped: list[Result], path: Path) -> None`. Repair column headed "Repairs (by grade)"; a sheet states the VAT working is unconfirmed until the accountant signs off.
+- `write_excel(shortlist: Shortlist, unverified: list[Result], dropped: list[Result], path: Path) -> None`. Repair column headed "Repairs (by grade)"; a sheet states the VAT working is unconfirmed until the accountant signs off.
 
 Test values (median 10,000, repairs 100, defaults): selling 9,500; profit 800; fee 400; Margin and Qualifying max bid 7,340; Commercial 6,116.
 

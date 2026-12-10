@@ -2,12 +2,11 @@
 
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
-## Where we are (end of 2026-12-09)
-- Steps 1-7 done and pushed; 102 tests pass. First 100 cars of the 500-car export: 92 scored, 7 dropped, 1 filtered.
-- Next: step 8 onwards, per `docs/superpowers/plans/2026-12-10-bidsmart-pricing-and-app.md`.
+## Where we are (2026-12-10)
+- Steps 1-9 done and pushed; step 10 built, waiting for the owner's hand check of the bids. 196 tests pass.
 - 2026-12-10: repairs are a fixed amount by grade. The tool no longer uses Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
-- Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx" --limit 100`; tests: `.venv\Scripts\python.exe -m pytest -q`.
+- Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 
 ## Purpose
 A paying customer, a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which 10-20 are worth bidding on and the most to bid on each. They run the tool themselves.

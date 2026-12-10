@@ -15,3 +15,14 @@ shortlist_defaults:
   older_group_age: 10       # this age and over takes turns with the rest
   max_selling_price: 10000  # dearer cars are left out once priced
   lower_section_below: 5000 # shortlist section shown first
+
+# Starting values the customer can change.
+settings:
+  transport: 200
+  preparation: 300
+  discount: 0.05       # taken off the AutoTrader asking price
+  postcode: SN1 2PE    # AutoTrader searches from here
+
+# Each band is [selling price from, amount].
+profit_bands: [[0, 500], [5000, 800], [10000, 1200], [20000, 2000]]
+buyer_fee_bands: [[0, 300], [5000, 400], [15001, 500]]

@@ -1,0 +1,102 @@
+"""The Excel file the customer takes to the sale."""
+from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
+
+from bidsmart.graph import Result
+from bidsmart.ranking import load_money_rules
+from bidsmart.shortlist import Line, Shortlist
+
+CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Year", "Miles"]
+SHORTLIST_HEADINGS = CAR_HEADINGS + [
+    "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Adverts used", "Price confidence", "Score", "Grade", "VAT", "Profit", "Buyer fee",
+    "Repairs (by grade)", "Transport", "Preparation", "Points off", "Check", "Colour",
+    "Lot", "Location", "Sale date", "Vendor"]
+MONEY_HEADINGS = {
+    "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Profit", "Buyer fee", "Repairs (by grade)", "Transport", "Preparation"}
+NOTES = [
+    "VAT working is not yet confirmed. An accountant must check it before bids rely on it.",
+    "Margin and Qualifying: max bid = selling price - 1.2 x (profit + costs).",
+    "Commercial: max bid = selling price / 1.2 - profit - costs.",
+    "Selling price = AutoTrader asking price less the discount. It is an estimate.",
+    "Repairs are a fixed amount by Manheim grade, not an inspection.",
+    "Price confidence is Low when fewer than 5 similar adverts were found.",
+]
+
+
+def write_excel(
+    shortlist: Shortlist, unverified: list[Result], dropped: list[Result], path: Path
+) -> None:
+    book = Workbook()
+    _shortlist_sheet(book.active, shortlist.cars)
+    _table(book.create_sheet("Not shortlisted"),
+           CAR_HEADINGS + ["Why", "Selling price"],
+           [_car(line.result) + [line.note, line.bid.selling if line.bid else None]
+            for line in shortlist.left_out])
+    for title, results in (("Unverified", unverified), ("Dropped", dropped)):
+        _table(book.create_sheet(title), CAR_HEADINGS + ["Why"],
+               [_car(result) + ["; ".join(result.reasons)] for result in results])
+    notes = book.create_sheet("Notes")
+    for text in NOTES:
+        notes.append([text])
+    notes.column_dimensions["A"].width = 95
+    path.parent.mkdir(parents=True, exist_ok=True)
+    book.save(path)
+
+
+def _shortlist_sheet(sheet, lines: list[Line]) -> None:
+    sheet.title = "Shortlist"
+    lower = load_money_rules()["shortlist_defaults"]["lower_section_below"]
+    _table(sheet, SHORTLIST_HEADINGS, [])
+    for title, section in (
+        (f"Under £{lower:,}", [line for line in lines if line.bid.selling < lower]),
+        (f"£{lower:,} and over", [line for line in lines if line.bid.selling >= lower]),
+    ):
+        _append(sheet, [title])
+        sheet.cell(sheet.max_row, 1).font = Font(bold=True)
+        for line in section:
+            _append(sheet, _shortlist_row(line))
+            for column, heading in enumerate(SHORTLIST_HEADINGS, start=1):
+                if heading in MONEY_HEADINGS:
+                    sheet.cell(sheet.max_row, column).number_format = "£#,##0"
+            sheet.cell(sheet.max_row, SHORTLIST_HEADINGS.index("Max bid") + 1).font = Font(bold=True)
+
+
+def _shortlist_row(line: Line) -> list:
+    result, car, price, bid = line.result, line.result.car, line.price, line.bid
+    return _car(result) + [
+        bid.max_bid, bid.selling, price.low, price.median, price.high, price.matches,
+        "Low" if price.low_confidence else "OK", result.score, car.grade, car.vat,
+        bid.profit, bid.buyer_fee, bid.repairs, bid.transport, bid.preparation,
+        "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
+        car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]
+
+
+def _car(result: Result) -> list:
+    car = result.car
+    return [car.reg, car.make, car.model, car.derivative, car.reg_date.year, car.odometer_miles]
+
+
+def _table(sheet, headings: list[str], rows: list[list]) -> None:
+    _append(sheet, headings)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    sheet.freeze_panes = "B2"
+    for number, heading in enumerate(headings, start=1):
+        wide = heading in ("Derivative", "Why", "Points off", "Check")
+        sheet.column_dimensions[get_column_letter(number)].width = 40 if wide else 14
+    for row in rows:
+        _append(sheet, row)
+
+
+def _append(sheet, values: list) -> None:
+    """Add a row, keeping text from the export or DVSA as text, never a formula."""
+    sheet.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
+    for cell in sheet[sheet.max_row]:
+        if isinstance(cell.value, str):
+            cell.data_type = "s"
