@@ -71,7 +71,7 @@ def _shortlist_row(line: Line) -> list:
     result, car, price, bid = line.result, line.result.car, line.price, line.bid
     return _car(result) + [
         bid.max_bid, bid.selling, price.low, price.median, price.high, price.matches,
-        "Low" if price.low_confidence else "OK", result.score, car.grade, car.vat,
+        "Typed in" if not price.matches else "Low" if price.low_confidence else "OK", result.score, car.grade, car.vat,
         bid.profit, bid.buyer_fee, bid.repairs, bid.transport, bid.preparation,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]

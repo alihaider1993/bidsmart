@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import yaml
 
@@ -70,6 +70,15 @@ def search_url(car: Car, postcode: str) -> str:
         params["maximum-mileage"] = car.odometer_miles + miles
     params["exclude-writeoff-categories"] = "on"
     return f"{SITE}{page}?{urlencode(params)}"
+
+
+def search_changed(asked: str, shown: str) -> bool:
+    """True if the page AutoTrader showed is no longer for our make and model."""
+    def wanted(url: str) -> list[str]:
+        query = parse_qs(urlsplit(url).query)
+        return [query.get(name, [""])[0].casefold() for name in ("make", "model")]
+
+    return wanted(asked) != wanted(shown)
 
 
 def parse_adverts(blocks: list[str]) -> list[Advert]:
@@ -204,7 +213,8 @@ class PriceSession:
             return Price(ok=False, error=f"AutoTrader blocked the search ({reason})")
         except Exception as error:  # one failed page must not end the run
             return Price(ok=False, error=f"AutoTrader search failed ({type(error).__name__})")
-        write_cache(self._cache_dir, name, {"blocks": blocks})
+        if blocks:  # an empty page may be a fault, so look again next time
+            write_cache(self._cache_dir, name, {"blocks": blocks})
         return summarise(parse_adverts(blocks), car)
 
 
@@ -247,6 +257,8 @@ class BrowserFetcher:
         if sign:
             raise Blocked(sign)
         self._reject_cookies()
+        if search_changed(url, self._page.url):
+            raise PageUnreadable("AutoTrader changed the search")
         cards = self._page.evaluate(CARDS_SCRIPT)
         if not cards and not re.search(r"\b0 results|no results", self._page.inner_text("body"), re.I):
             raise PageUnreadable("no result cards on the page")
@@ -256,7 +268,7 @@ class BrowserFetcher:
         if self._cookies_answered:
             return
         for frame in self._page.frames:
-            button = frame.get_by_role("button", name=re.compile("reject all", re.I))
+            button = frame.get_by_role("button", name=re.compile("reject all|essential cookies only", re.I))
             if button.count():
                 button.first.click()
                 self._cookies_answered = True

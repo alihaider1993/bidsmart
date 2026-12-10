@@ -1,29 +1,19 @@
 """Command-line run: python main.py <export.xlsx> [--limit N] [--min-age Y] [--no-prices]"""
 import argparse
-import os
 import sys
 import time
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
-import httpx
-from dotenv import load_dotenv
-
-from bidsmart.autotrader import PriceSession
-from bidsmart.dvla import DvlaAuthError, lookup_dvla
-from bidsmart.dvsa import DvsaAuthError, DvsaClient
+from bidsmart import run
+from bidsmart.dvla import DvlaAuthError
+from bidsmart.dvsa import DvsaAuthError
 from bidsmart.filters import Filters
-from bidsmart.graph import run_pipeline
 from bidsmart.loader import NotAManheimExport
 from bidsmart.money import default_settings
 from bidsmart.output import write_excel
 from bidsmart.ranking import load_money_rules, rank
-from bidsmart.shortlist import build_shortlist
-
-ROOT = Path(__file__).resolve().parent
-KEYS = ("DVLA_API_KEY", "DVSA_CLIENT_ID", "DVSA_CLIENT_SECRET", "DVSA_API_KEY",
-        "DVSA_TOKEN_URL", "DVSA_SCOPE")
 
 
 def main() -> None:
@@ -37,25 +27,16 @@ def main() -> None:
     parser.add_argument("--no-prices", action="store_true", help="checks only, no AutoTrader")
     args = parser.parse_args()
 
-    load_dotenv(ROOT / ".env")
-    missing = [name for name in KEYS if not os.getenv(name)]
+    missing = run.missing_keys()
     if missing:
         sys.exit("Missing from .env: " + ", ".join(missing))
 
     started = time.monotonic()
-    cache = ROOT / "cache"
-    with httpx.Client(timeout=30) as http:
-        dvsa = DvsaClient(
-            http, os.environ["DVSA_CLIENT_ID"], os.environ["DVSA_CLIENT_SECRET"],
-            os.environ["DVSA_API_KEY"], os.environ["DVSA_TOKEN_URL"],
-            os.environ["DVSA_SCOPE"], cache)
-        try:
-            results = run_pipeline(
-                args.export, Filters(min_age=args.min_age), date.today(),
-                lambda reg: lookup_dvla(reg, http, os.environ["DVLA_API_KEY"], cache),
-                dvsa.lookup, limit=args.limit)
-        except (NotAManheimExport, DvlaAuthError, DvsaAuthError) as error:
-            sys.exit(str(error))
+    try:
+        results = run.check_export(
+            args.export, Filters(min_age=args.min_age), date.today(), limit=args.limit)
+    except (NotAManheimExport, DvlaAuthError, DvsaAuthError) as error:
+        sys.exit(str(error))
 
     counts = Counter(result.status for result in results)
     print(f"{len(results)} cars in {time.monotonic() - started:.0f}s: "
@@ -74,9 +55,10 @@ def main() -> None:
         return
 
     settings = default_settings(rules)
-    with PriceSession(cache, settings.postcode) as prices:
-        shortlist = build_shortlist(ranked, prices.price, settings, rules)
-    path = ROOT / "output" / f"shortlist-{datetime.now():%Y-%m-%d-%H%M}.xlsx"
+    shortlist, blocked = run.price_cars(ranked, settings, rules)
+    if blocked:
+        print("AutoTrader blocked the searches.")
+    path = run.ROOT / "output" / f"shortlist-{datetime.now():%Y-%m-%d-%H%M}.xlsx"
     write_excel(shortlist, [r for r in results if r.status == "unverified"],
                 [r for r in results if r.status == "dropped"], path)
     for line in shortlist.cars:

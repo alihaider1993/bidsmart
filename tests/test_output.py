@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import openpyxl
 
 from bidsmart.autotrader import Price
@@ -72,3 +74,11 @@ def test_notes_say_the_vat_working_is_unconfirmed(tmp_path):
     text = " ".join(str(row[0]) for row in rows(write(tmp_path)["Notes"]))
 
     assert "VAT" in text and "accountant" in text
+
+
+def test_typed_price_is_marked_as_typed_in(tmp_path):
+    typed = replace(line("A"), price=Price(ok=True, median=4200))
+
+    sheet = rows(write(tmp_path, cars=[typed])["Shortlist"])
+
+    assert dict(zip(sheet[0], sheet[2]))["Price confidence"] == "Typed in"

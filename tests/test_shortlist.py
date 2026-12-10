@@ -2,7 +2,7 @@ from bidsmart.autotrader import Price
 from bidsmart.graph import Result
 from bidsmart.money import default_settings
 from bidsmart.ranking import load_money_rules
-from bidsmart.shortlist import build_shortlist, reprice
+from bidsmart.shortlist import apply_typed_price, build_shortlist, reprice
 from tests.factories import make_car
 
 RULES = load_money_rules()
@@ -108,3 +108,23 @@ def test_typed_price_gives_a_bid_even_above_the_limit():
     assert line.bid.selling == 11_400
     assert line.bid.max_bid > 0
     assert line.note == "Price typed in"
+
+
+def test_typed_price_moves_the_car_onto_the_shortlist_in_its_section():
+    prices = Prices(A=8000, B=Price(ok=False, error="none"))
+    shortlist = build([result("A"), result("B")], prices)
+
+    updated = apply_typed_price(shortlist, "B", 4000, SETTINGS, RULES)
+
+    assert regs(updated.cars) == ["B", "A"]
+    assert updated.left_out == []
+    assert (updated.cars[0].price.median, updated.cars[0].price.matches) == (4000, 0)
+
+
+def test_typed_price_too_low_keeps_the_car_off_the_shortlist():
+    shortlist = build([result("A")], Prices())
+
+    updated = apply_typed_price(shortlist, "A", 1500, SETTINGS, RULES)
+
+    assert updated.cars == []
+    assert "not worth bidding" in updated.left_out[0].note

@@ -3,7 +3,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from bidsmart.autotrader import Blocked, PageUnreadable, PriceSession, parse_adverts, search_url, summarise
+from bidsmart.autotrader import (
+    Blocked, PageUnreadable, PriceSession, parse_adverts, search_changed, search_url, summarise)
 from tests.factories import make_car
 
 CORSA = make_car(make="VAUXHALL", model="CORSA", derivative="1.2 SE 5dr", engine="1.2L",
@@ -226,3 +227,23 @@ def test_unreadable_page_is_reported_and_not_cached(tmp_path):
 
     assert search.price(CORSA).ok is False
     assert search.price(CORSA).ok is True
+
+
+def test_empty_result_is_not_cached(tmp_path):
+    fetch = Fake([], priced(7000))
+    search = session(tmp_path, fetch)
+
+    assert search.price(CORSA).ok is False
+    assert search.price(CORSA).ok is True
+
+
+@pytest.mark.parametrize("final, changed", [
+    ("make=VAUXHALL&model=CORSA&searchId=abc", False),
+    ("make=Vauxhall&model=Corsa", False),
+    ("make=VAUXHALL&searchId=abc", True),
+    ("searchId=abc", True),
+])
+def test_notices_when_autotrader_drops_the_model_from_the_search(final, changed):
+    asked = search_url(CORSA, "SN1 2PE")
+
+    assert search_changed(asked, "https://www.autotrader.co.uk/car-search?" + final) is changed

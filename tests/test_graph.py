@@ -1,3 +1,4 @@
+import threading
 from datetime import timedelta
 
 import openpyxl
@@ -97,3 +98,23 @@ def test_rejected_key_stops_the_run(tmp_path):
 
 def test_limit_takes_the_first_cars(tmp_path):
     assert len(run(export(tmp_path, *cars(5)), limit=2)) == 2
+
+
+def test_progress_is_reported_as_each_car_finishes_on_the_callers_thread(tmp_path):
+    first_reported = threading.Event()
+    seen = []
+
+    def slow_second_car(reg):
+        if reg == "AA01AAA":
+            assert first_reported.wait(timeout=10), "progress only arrived at the end"
+        return make_dvla()
+
+    def progress(done, total):
+        seen.append((done, total, threading.current_thread()))
+        if done:
+            first_reported.set()
+
+    run(export(tmp_path, *cars(2)), dvla=slow_second_car, on_progress=progress)
+
+    assert [(done, total) for done, total, _ in seen] == [(0, 2), (1, 2), (2, 2)]
+    assert {thread for *_, thread in seen} == {threading.current_thread()}

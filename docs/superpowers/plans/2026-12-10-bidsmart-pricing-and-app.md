@@ -76,7 +76,7 @@ Test values (median 10,000, repairs 100, defaults): selling 9,500; profit 800; f
 ### Task 4 (step 11): Customer page
 **Files:** Create `app.py`, `bidsmart/settings.py`, `tests/test_settings.py`, `tests/test_app.py`. Modify `bidsmart/graph.py`.
 
-**Produces:** `load_settings(path) -> Settings | None`, `save_settings(path, settings)`; `run_pipeline(..., on_progress: Callable[[int, int], None] | None = None)`, called from the caller's thread (use graph streaming).
+**Produces:** `load_settings(path) -> Saved | None` and `save_settings(path, saved)` with `Saved(settings, repairs)`; `bidsmart/run.py` holds the real run shared by the page and `main.py`; `run_pipeline(..., on_progress: Callable[[int, int], None] | None = None)`, called from the caller's thread (use graph streaming).
 
 Page: upload; filters; money boxes (including the five repair amounts) and postcode; "Build shortlist" with progress; shortlist, unverified and dropped tables; type a price for a car; "Download shortlist". Run Playwright in its own thread and confirm it works under Streamlit on Windows.
 

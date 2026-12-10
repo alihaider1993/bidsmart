@@ -48,8 +48,12 @@ def build_shortlist(
         line = _priced(Line(result, repairs), price(car), settings, rules)
         (left_out if line.note else cars).append(line)
     lower = rules["shortlist_defaults"]["lower_section_below"]
-    cars.sort(key=lambda line: line.bid.selling >= lower)  # stable: keeps ranking order
-    return Shortlist(cars, left_out)
+    return Shortlist(_sectioned(cars, lower), left_out)
+
+
+def _sectioned(cars: list[Line], lower: int) -> list[Line]:
+    """Cheaper cars first. The sort is stable, so ranking order is kept."""
+    return sorted(cars, key=lambda line: line.bid.selling >= lower)
 
 
 def _priced(line: Line, price: Price, settings: Settings, rules: dict) -> Line:
@@ -73,4 +77,20 @@ def reprice(line: Line, typed_price: int, settings: Settings, rules: dict) -> Li
         return line
     bid = max_bid(typed_price, line.repairs, car.vat, settings, rules)
     note = "Price typed in" if bid.max_bid else "Price typed in: not worth bidding"
-    return replace(line, bid=bid, note=note)
+    price = Price(ok=True, median=typed_price)  # no adverts: marked as typed in
+    return replace(line, price=price, bid=bid, note=note)
+
+
+def apply_typed_price(
+    shortlist: Shortlist, reg: str, typed_price: int, settings: Settings, rules: dict
+) -> Shortlist:
+    """The shortlist with one car re-priced and moved to where it now belongs."""
+    lines = shortlist.cars + shortlist.left_out
+    old = next(line for line in lines if line.result.car.reg == reg)
+    new = reprice(old, typed_price, settings, rules)
+    if new is old:
+        return shortlist
+    cars = [line for line in shortlist.cars if line is not old]
+    left_out = [line for line in shortlist.left_out if line is not old]
+    (cars if new.bid.max_bid else left_out).append(new)
+    return Shortlist(_sectioned(cars, rules["shortlist_defaults"]["lower_section_below"]), left_out)

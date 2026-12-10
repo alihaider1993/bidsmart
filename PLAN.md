@@ -3,7 +3,8 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-9 done and pushed; step 10 built, waiting for the owner's hand check of the bids. 196 tests pass.
+- Steps 1-10 done and pushed; step 11 (the page) built and checked in a browser, waiting for the owner to try it. 222 tests pass.
+- Start the page: `.venv\Scripts\python.exe -m streamlit run app.py`.
 - 2026-12-10: repairs are a fixed amount by grade. The tool no longer uses Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
@@ -80,6 +81,7 @@ Defaults for this customer, who mostly buys cars worth under £5,000 and some un
 - Show a selling range: 25th percentile, median, 75th percentile of asking prices **(builder's call)**.
 - Fewer than 5 matches: "low confidence".
 - No result: the customer can type a price and the max bid is recalculated.
+- AutoTrader sometimes drops the model from a search and shows an empty page. That is reported as a failed search and not cached.
 - AutoTrader mixes paid and "You may also like" adverts of other models into results. Every advert is checked for make, model, year and mileage before it counts.
 - The price comes from the 5 closest adverts: same engine size, then closest trim, year and mileage. Fewer than 5 is "low confidence".
 - Vans and pickups use the van search. Prices shown "+VAT" have 20% added so all selling prices include VAT.

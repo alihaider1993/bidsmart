@@ -45,8 +45,12 @@ def run_pipeline(
     dvsa: Callable[[str], DvsaResult],
     max_concurrency: int = 10,
     limit: int | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> list[Result]:
-    """One result for every car in the export, in the export's order."""
+    """One result for every car in the export, in the export's order.
+
+    on_progress(checked, to check) is called on the caller's thread.
+    """
     rules = load_rules()
 
     def load(state: State) -> dict:
@@ -82,9 +86,20 @@ def run_pipeline(
     builder.add_conditional_edges("load", fan_out, ["check", END])
     builder.add_edge("check", END)
 
-    final = builder.compile().invoke(
-        {"to_check": [], "results": []}, {"max_concurrency": max_concurrency})
-    return [result for _, result in sorted(final["results"], key=lambda item: item[0])]
+    results, done, total = [], 0, 0
+    for step in builder.compile().stream(
+        {"to_check": [], "results": []}, {"max_concurrency": max_concurrency},
+        stream_mode="updates",
+    ):
+        for node, update in step.items():
+            results += update["results"]
+            if node == "load":
+                total = len(update["to_check"])
+            else:
+                done += 1
+            if on_progress:
+                on_progress(done, total)
+    return [result for _, result in sorted(results, key=lambda item: item[0])]
 
 
 def _safely(lookup: Callable, reg: str, failed: type, message: str):
