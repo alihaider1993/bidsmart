@@ -382,13 +382,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post(self, url) -> None:
         app, path = self.server.app, url.path
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 <= length <= (MAX_UPLOAD if self._local() else MAX_FROM_PHONE):
+            self._discard(min(length, MAX_UPLOAD))
+            raise Refused("That file is too big.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        # Read before refusing anything: Windows drops a reply to a half-read request.
+        body = self.rfile.read(length)
         # Another website cannot add this header without permission we never give.
         if self.headers.get("X-BidSmart") != "1":
             raise Refused("Not allowed.", HTTPStatus.FORBIDDEN)
-        length = int(self.headers.get("Content-Length") or 0)
-        if not 0 <= length <= (MAX_UPLOAD if self._local() else MAX_FROM_PHONE):
-            raise Refused("That file is too big.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        body = self.rfile.read(length)
         if path == "/api/login":
             return self._log_in(body)
         self._require_access()
@@ -421,6 +423,13 @@ class Handler(BaseHTTPRequestHandler):
         else:
             raise Refused("Not found.", HTTPStatus.NOT_FOUND)
         self._json({"ok": True})
+
+    def _discard(self, length: int) -> None:
+        while length > 0:
+            chunk = self.rfile.read(min(length, 65536))
+            if not chunk:
+                return
+            length -= len(chunk)
 
     def _log_in(self, body: bytes) -> None:
         app = self.server.app

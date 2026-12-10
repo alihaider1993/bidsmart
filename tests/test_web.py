@@ -271,3 +271,11 @@ def test_another_device_cannot_send_a_large_request(site):
     reply = post(site, "/api/login", {"passcode": "x" * 20_000})
 
     assert reply.status_code == 413
+
+
+def test_a_refusal_still_arrives_when_much_was_sent(site):
+    unread = b"x" * 2_000_000
+
+    assert site.post("/api/clear", content=unread).status_code == 403
+    phone(site, passcode="482913")
+    assert site.post("/api/login", content=unread, headers=HEADERS).status_code == 413
