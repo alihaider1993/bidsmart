@@ -39,6 +39,7 @@ class DvsaResult:
     ok: bool
     tests: tuple[MotTest, ...] = ()  # oldest first
     error: str | None = None
+    no_record: bool = False  # DVSA does not know the registration
 
 
 class DvsaClient:
@@ -100,7 +101,7 @@ class DvsaClient:
                 attempt += 1
                 continue
             if response.status_code == 404:
-                return DvsaResult(ok=False, error="Vehicle not found by DVSA")
+                return DvsaResult(ok=False, error="Vehicle not found by DVSA", no_record=True)
             if response.status_code != 200:
                 return DvsaResult(ok=False, error=f"DVSA refused the request (HTTP {response.status_code})")
             data = response.json()

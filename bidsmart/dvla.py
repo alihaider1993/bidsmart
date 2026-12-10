@@ -25,6 +25,7 @@ class DvlaResult:
     colour: str | None = None
     marked_for_export: bool = False
     error: str | None = None
+    no_record: bool = False  # DVLA does not know the registration
 
 
 def lookup_dvla(
@@ -56,7 +57,7 @@ def lookup_dvla(
             error = f"DVLA is busy or unavailable (HTTP {response.status_code})"
             continue
         if response.status_code == 404:
-            return DvlaResult(ok=False, error="Vehicle not found by DVLA")
+            return DvlaResult(ok=False, error="Vehicle not found by DVLA", no_record=True)
         if response.status_code != 200:
             return DvlaResult(ok=False, error=f"DVLA refused the request (HTTP {response.status_code})")
         data = response.json()

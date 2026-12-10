@@ -68,6 +68,8 @@ def _drop_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult, rules: dict) -> 
         reasons.append(f"Write-off marker: {car.vcar}")
     if dvla.ok and dvla.marked_for_export:
         reasons.append("DVLA shows it is marked for export")
+    # No record is the owner's reason to leave a car out; a busy service is not.
+    reasons += [lookup.error for lookup in (dvla, dvsa) if lookup.no_record]
 
     tolerance = rules["mileage_tolerance"]
     readings = [test for test in dvsa.tests if test.miles is not None]

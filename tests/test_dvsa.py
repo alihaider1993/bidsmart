@@ -136,7 +136,7 @@ def test_unknown_reg_is_not_ok_and_not_cached(tmp_path):
 
     first = client.lookup("AB18CDE")
 
-    assert first.ok is False
+    assert (first.ok, first.no_record) == (False, True)
     assert client.lookup("AB18CDE").ok is True
 
 

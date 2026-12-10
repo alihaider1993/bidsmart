@@ -70,12 +70,25 @@ def test_dropped_beats_unverified():
     assert assess(make_car(vcar="Yes CAT S", grade=None)).status == "dropped"
 
 
+@pytest.mark.parametrize("changes, reason", [
+    ({"dvla": make_dvla(ok=False, no_record=True, error="Vehicle not found by DVLA")},
+     "Vehicle not found by DVLA"),
+    ({"dvsa": make_dvsa([], ok=False, no_record=True, error="Vehicle not found by DVSA")},
+     "Vehicle not found by DVSA"),
+])
+def test_car_with_no_dvla_or_dvsa_record_is_dropped(changes, reason):
+    result = assess(**changes)
+
+    assert (result.status, result.score) == ("dropped", None)
+    assert reason in result.reasons
+
+
 # --- unverified ---
 
 @pytest.mark.parametrize("changes", [
     {"car": make_car(odometer_miles=None)},
-    {"dvla": make_dvla(ok=False, error="Vehicle not found by DVLA")},
-    {"dvsa": make_dvsa([], ok=False, error="Vehicle not found by DVSA")},
+    {"dvla": make_dvla(ok=False, error="DVLA is busy or unavailable (HTTP 503)")},
+    {"dvsa": make_dvsa([], ok=False, error="DVSA could not be reached (ConnectError)")},
 ])
 def test_missing_information_is_unverified(changes):
     result = assess(**changes)

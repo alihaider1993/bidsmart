@@ -45,6 +45,7 @@ def test_unknown_reg_is_not_ok_and_does_not_raise(tmp_path):
 
     assert result.ok is False
     assert "not found" in result.error.lower()
+    assert result.no_record is True
 
 
 def test_rate_limited_request_is_retried(tmp_path):

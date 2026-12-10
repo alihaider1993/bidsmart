@@ -54,6 +54,7 @@ Points and thresholds live in `config/scoring.yaml`.
 **Dropped (with a reason):**
 - Any write-off marker in `VCar` (Cat S or Cat N)
 - DVLA export marker set
+- DVLA or DVSA has no record of the registration
 - MOT mileage went down by more than 1,000 miles **(builder's call: margin)**
 - Manheim odometer below latest MOT reading by more than 1,000 miles **(builder's call: margin)**
 
@@ -65,7 +66,7 @@ Convert units before comparing mileages, and show the readings behind any drop.
 
 **No odometer in the listing (graded or not):** when DVLA and DVSA both answer and the MOT history has a mileage, the last MOT reading is used and noted (owner's rule, 2026-12-10); such a car is not unverified.
 
-**Unverified (separate list, never ranked with checked cars):** no odometer and no MOT mileage to use, or a DVLA/DVSA lookup that failed. A car under 3 years old with no MOT history is not a failed lookup.
+**Unverified (separate list, never ranked with checked cars):** no odometer and no MOT mileage to use, or a DVLA/DVSA lookup that failed (busy or unreachable). A car DVLA or DVSA has no record of is dropped instead (owner's rule, 2026-12-10). A car under 3 years old with no MOT history is not a failed lookup.
 
 **Points off (start at 100):** grade 4 -15, grade 5 -25; 2+ MOT fails in 3 years -15 (fails fixed at the test station do not count); same advisory 2+ years -10 each (max -20); MOT history gap -10 (over 18 months between tests or since the last one, allowing for the 2020 Covid extension, **builder's call**); odometer not warranted -10; no service history -10; over 15,000 miles a year -10; each keeper over 3 -5; MOT due within 30 days -5.
 
