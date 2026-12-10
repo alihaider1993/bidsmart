@@ -6,7 +6,7 @@ import pytest
 from bidsmart.loader import NotAManheimExport, load_export
 
 HEADERS = [
-    "Lot No", "Location", "Event date", "Manufacturer", "Model", "Derivative",
+    "Lot No", "Location", "Event date", "Manufacturer", "Model", "Derivative", "Engine",
     "Reg Date", "Reg No.", "Body", "Colour (Trim)", "Odometer", "Odometer unit",
     "Odometer warranted", "Fuel", "Trans", "VAT", "V5", "VCar", "Vehicle Grade",
     "MOT Expiry", "Number of Keepers", "Services",
@@ -15,7 +15,7 @@ HEADERS = [
 
 ROW = {
     "Lot No": "63", "Location": "Leeds", "Event date": "10/12/2026",
-    "Manufacturer": "FORD", "Model": "KUGA", "Derivative": "2.0 TDCi Titanium 5dr",
+    "Manufacturer": "FORD", "Model": "KUGA", "Derivative": "2.0 TDCi Titanium 5dr", "Engine": "2.0L",
     "Reg Date": "30/09/2018", "Reg No.": "AB18CDE", "Body": "5 Door Estate",
     "Colour (Trim)": "GREY(BLACK)", "Odometer": "60,123", "Odometer unit": "Miles",
     "Odometer warranted": "(Warranted)", "Fuel": "Diesel", "Trans": "Manual",
@@ -50,6 +50,7 @@ def test_reads_a_car_with_typed_values(tmp_path):
     assert car.mot_expiry == date(2027, 9, 29)
     assert (car.odometer_miles, car.grade, car.keepers, car.services) == (60123, 3, 2, 4)
     assert car.odometer_warranted is True
+    assert car.engine == "2.0L"
     assert (car.vat, car.v5, car.vcar) == ("Margin", "With Manheim", "No")
 
 

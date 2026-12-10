@@ -1,0 +1,38 @@
+# How Manheim's wording maps to AutoTrader's.
+
+make_names:
+  DS: DS AUTOMOBILES
+
+# Dropped from the end of a model name ("TRANSIT CONNECT 240 L2 DIESEL").
+model_extra_words: '^(DIESEL|PETROL|\d{3}|L\d|H\d|SWB|MWB|LWB)$'
+
+fuel_names:
+  Petrol/Hybrid: Petrol Hybrid
+  Diesel/Hybrid: Diesel Hybrid
+  Petrol PHEV: Petrol Plug-in Hybrid
+  Diesel PHEV: Diesel Plug-in Hybrid
+
+transmission_names:
+  Semi-Automatic: Automatic
+
+# Searched on the van pages if the body or derivative has one of these as a whole word.
+van_words: '\b(van|pick ?up|chassis cab|cdv|d/cab)\b'
+
+# Words in a derivative that are not part of the trim level.
+trim_noise: [
+  euro, auto, automatic, manual, cvt, dsg, dct, edc, eat6, eat8, tronic, tiptronic, s,
+  tdci, tdi, tsi, tfsi, tgdi, gdi, gdci, crdi, crd, cdti, cdi, hdi, bluehdi, dci, d4d,
+  ecoboost, ecoblue, ecotec, puretech, multiair, vvti, vti, mpi, thp, digt, skyactiv,
+  turbo, hybrid, phev, mhev, diesel, petrol, electric, awd, 4wd, 2wd, 4x4, fwd,
+  xdrive, sdrive, quattro, allgrip, d, cab, pick, up, van, ps, bhp, hp, kw, kwh,
+  dr, start, stop, ss
+]
+
+# Similar cars: how far year and mileage may differ.
+year_range: 1
+mileage_range: 10000
+
+# A price comes from this many of the closest adverts. Fewer is "low confidence".
+closest_adverts: 5
+
+seconds_between_searches: 8

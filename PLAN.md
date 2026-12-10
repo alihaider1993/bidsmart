@@ -81,6 +81,9 @@ Defaults for this customer, who mostly buys cars worth under £5,000 and some un
 - Show a selling range: 25th percentile, median, 75th percentile of asking prices **(builder's call)**.
 - Fewer than 5 matches: "low confidence".
 - No result: the customer can type a price and the max bid is recalculated.
+- AutoTrader mixes paid and "You may also like" adverts of other models into results. Every advert is checked for make, model, year and mileage before it counts.
+- The price comes from the 5 closest adverts: same engine size, then closest trim, year and mileage. Fewer than 5 is "low confidence".
+- Vans and pickups use the van search. Prices shown "+VAT" have 20% added so all selling prices include VAT.
 
 ### Test result (step 2, 2026-12-09)
 - Three searches in a visible Playwright browser returned prices with no block or CAPTCHA. This does not show how 30 searches in a run will be treated, or a headless browser.
@@ -137,5 +140,4 @@ bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, ranking.py, autotrader.py, mo
 - DVSA revokes an API key unused for 90 days, and the client secret expires every 2 years. The handover notes must say so.
 - Test the installer on a PC with Windows Smart App Control on. It blocks some unsigned Python files (it blocked pandas 3.1.2 during setup).
 - Accountant confirms the VAT formulas.
-- Check whether AutoTrader van prices include VAT (during step 9).
 - Check that the DVLA and DVSA terms allow the owner's keys to be used on the customer's PC.

@@ -49,7 +49,7 @@
 - `search_url(car: Car, postcode: str, today: date) -> str`: year ±1, mileage ±10,000, write-offs excluded. Name mappings (e.g. `HILUX DIESEL` -> `Hilux`, `Petrol/Hybrid`, `Semi-Automatic` -> `Automatic`) in the YAML.
 - `Advert(price: int, title: str, sponsored: bool)`; `parse_adverts(blocks: list[str]) -> list[Advert]`.
 - `Price(ok: bool, low: int | None, median: int | None, high: int | None, matches: int, low_confidence: bool, error: str | None)`.
-- `summarise(adverts: list[Advert], car: Car) -> Price`: drop sponsored; keep same engine size and trim when at least 5 remain, else same engine, else all; 25th, 50th, 75th percentile; under 5 matches is low confidence.
+- `summarise(adverts: list[Advert], car: Car) -> Price`: drop sponsored and non-matching adverts; take the 5 closest (engine size, trim, year, mileage); 25th, 50th, 75th percentile of those; under 5 is low confidence.
 - `class Blocked(RuntimeError)`; `PriceSession(cache_dir, postcode)` context manager with `.price(car: Car) -> Price`. Rejects cookies. After one `Blocked`, every later call returns not ok without loading a page.
 
 - [ ] Tests on saved advert text: URL values for Kuga, Hilux and a hybrid; sponsored dropped; monthly finance figures ignored; trim fallback; percentiles; 4 matches low confidence; zero matches not ok; block stops later searches; 7-day cache.

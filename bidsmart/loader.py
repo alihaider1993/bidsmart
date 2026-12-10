@@ -61,6 +61,7 @@ def _car(cells: dict[str, str | None]) -> Car:
         location=cells.get("Location"),
         event_date=_date(cells.get("Event date")),
         derivative=cells.get("Derivative"),
+        engine=cells.get("Engine"),
         body=cells.get("Body"),
         fuel=cells.get("Fuel"),
         trans=cells.get("Trans"),

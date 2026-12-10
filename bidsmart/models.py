@@ -17,6 +17,7 @@ class Car:
     location: str | None = None
     event_date: date | None = None
     derivative: str | None = None
+    engine: str | None = None
     body: str | None = None
     fuel: str | None = None
     trans: str | None = None
