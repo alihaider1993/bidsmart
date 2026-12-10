@@ -63,7 +63,9 @@ def test_vans_are_recognised_from_body_or_derivative(body, derivative, page):
 
 
 @pytest.mark.parametrize("model, expected", [
-    ("TRANSIT CONNECT 240 L2 DIESEL", "TRANSIT CONNECT"), ("208", "208"), ("3 SERIES", "3 SERIES")])
+    ("TRANSIT CONNECT 240 L2 DIESEL", "TRANSIT CONNECT"), ("208", "208"), ("3 SERIES", "3 SERIES"),
+    ("YARIS HATCHBACK", "YARIS"), ("RAV4 ESTATE", "RAV4"), ("PROACE VERSO DIESEL ESTATE", "PROACE VERSO"),
+    ("AYGO X-PRESSION VVT-I", "AYGO")])
 def test_model_name_loses_only_the_extra_words(model, expected):
     assert query(make_car(model=model))[1]["model"] == expected
 

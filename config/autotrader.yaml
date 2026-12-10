@@ -5,9 +5,10 @@ make_names:
 
 model_names:
   RAV 4: RAV4
+  AYGO X-PRESSION VVT-I: AYGO  # trim written into the model name
 
 # Dropped from the end of a model name ("TRANSIT CONNECT 240 L2 DIESEL").
-model_extra_words: '^(DIESEL|PETROL|\d{3}|L\d|H\d|SWB|MWB|LWB)$'
+model_extra_words: '^(DIESEL|PETROL|HATCHBACK|ESTATE|SALOON|\d{3}|L\d|H\d|SWB|MWB|LWB)$'
 
 fuel_names:
   Petrol/Hybrid: Petrol Hybrid
