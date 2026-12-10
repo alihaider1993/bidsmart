@@ -14,5 +14,5 @@ if not exist ".env" (
 )
 
 echo BidSmart is starting. Keep this window open while you use it; close it to stop.
-".venv\Scripts\python.exe" -m streamlit run app.py
+".venv\Scripts\python.exe" app.py
 if errorlevel 1 pause

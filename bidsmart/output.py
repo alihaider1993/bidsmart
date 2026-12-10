@@ -67,6 +67,26 @@ def write_excel(
     book.save(path)
 
 
+def write_picks(picks: list[dict], path: Path) -> None:
+    """My Picks, in the order they sell."""
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "My Picks"
+    headings = ["Sale date", "Sale time", "Reg", "Car", "Year", "Miles", "Grade", "Lot",
+                "Location", "Max bid", "Selling price", "MOT expiry"]
+    _table(sheet, headings, [])
+    for pick in picks:
+        car = pick["card"]
+        _append(sheet, [
+            date.fromisoformat(car["sale"]) if car["sale"] else None, pick["time"] or None,
+            car["reg"], car["name"], car["year"], car["miles"], car["grade"] or "Not graded",
+            car["lot"], car["place"], car["max_bid"], car["sell"], car["mot_expiry"]])
+        for heading in ("Max bid", "Selling price"):
+            sheet.cell(sheet.max_row, headings.index(heading) + 1).number_format = "£#,##0"
+    sheet.column_dimensions["D"].width = 30
+    book.save(path)
+
+
 def _shortlist_sheet(sheet, lines: list[Line]) -> None:
     sheet.title = "Shortlist"
     lower = load_money_rules()["shortlist_defaults"]["lower_section_below"]

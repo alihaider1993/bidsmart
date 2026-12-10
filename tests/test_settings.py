@@ -4,7 +4,7 @@ import pytest
 
 from bidsmart.money import default_settings
 from bidsmart.ranking import load_money_rules
-from bidsmart.settings import load_settings, save_settings
+from bidsmart.settings import load_options, load_settings, save_settings
 
 SAVED = replace(default_settings(load_money_rules()), transport=250, postcode="BA1 1AA")
 
@@ -48,3 +48,19 @@ def test_file_saved_before_the_minimum_bid_keeps_the_customers_costs(tmp_path):
     saved = load_settings(path)
 
     assert (saved.transport, saved.max_bid_limit, saved.min_bid) == (250, 15000, 1000)
+
+
+def test_options_start_with_the_usual_filters_and_no_phone_access(tmp_path):
+    options = load_options(tmp_path / "settings.json")
+
+    assert (options["min_age"], options["max_miles"], options["email"], options["passcode"]) == (
+        6, None, True, None)
+
+
+def test_options_are_kept_when_only_the_money_is_saved(tmp_path):
+    path = tmp_path / "settings.json"
+    save_settings(path, SAVED, {**load_options(path), "max_miles": 90000})
+
+    save_settings(path, SAVED)
+
+    assert (load_options(path)["max_miles"], load_settings(path)) == (90000, SAVED)

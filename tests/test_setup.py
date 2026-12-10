@@ -7,9 +7,7 @@ DEPENDENCIES = [
     "httpx",
     "langgraph.graph",
     "openpyxl",
-    "pandas",
     "playwright.sync_api",
-    "streamlit",
     "yaml",
 ]
 

@@ -6,30 +6,53 @@
 2. If you downloaded the BidSmart zip from email or the web: right-click it, choose **Properties**, tick **Unblock** if it is there, then **OK**.
 3. Right-click the zip, choose **Extract All**, and extract to your Documents folder.
 4. Open the `BidSmart` folder and double-click **setup.bat**. It takes a few minutes and puts a **BidSmart** shortcut on the Desktop.
-5. Copy the `.env` file with the keys into the `BidSmart` folder (your supplier provides it).
+5. Copy the files your supplier gives you into the `BidSmart` folder: `.env` (the keys) and `credentials.json` (for Google Calendar).
 
-## Use
+## Each day
 
 1. In Manheim, search and download the results as Excel.
 2. Double-click **BidSmart** on the Desktop. A black window opens, then the page opens in your browser. Keep the black window open.
-3. Check your filters and costs on the left, choose the Excel file, and press **Build shortlist**.
-4. A second browser window opens for AutoTrader. Leave it alone until the run finishes.
-5. Press **Download shortlist (Excel)**.
+3. Press **Upload Manheim file** and choose the Excel file.
+4. A second browser window opens for AutoTrader. Leave it alone until the cars appear. This takes several minutes.
+5. Press **Add to My Picks** on the cars you want to bid on.
+6. In **My Picks**, type the sale time if you know it.
+
+Your costs, postcode and limits are under **Settings**. Changes apply to the next file you upload.
+
+## Google Calendar reminders (once)
+
+1. Open **Settings** and press **Connect Google Calendar**.
+2. Sign in with the Google account whose calendar you use.
+3. If Google says it has not verified the app, press **Advanced**, then **Go to BidSmart**.
+4. Allow BidSmart to see and edit events.
+
+Each pick with a sale date then appears in your calendar with the price to stop at, with reminders at 6pm the day before and 8am on the day. Removing a pick deletes its entry. Cars with no sale date get no entry until a later file gives one.
+
+## Phone
+
+1. On the computer, open **Settings**, type a passcode of at least 6 characters under **Phone**, and save.
+2. If Windows asks about network access for Python, allow it on **private networks** only.
+3. Connect the phone to the office Wi-Fi and open the address shown in Settings. Type the passcode.
+
+The phone works only on the office Wi-Fi, while BidSmart is running on the computer. Do not use it on shared or public Wi-Fi. At a sale, use the calendar entry: it shows the reg, lot and price to stop at.
 
 ## Read before bidding
 
 - Max bids are **estimates**. The VAT working has **not yet been confirmed by an accountant**.
-- Selling prices come from AutoTrader asking prices. "Low" confidence means fewer than 5 similar adverts.
-- **No repair cost is taken off** the max bid. Inspect the car and allow for repairs yourself. Cars with no grade can be on the shortlist, marked "Not graded"; the rest of them are listed separately.
-- For a car with no odometer in the listing, **Miles is its last MOT reading**. Check the real mileage before bidding.
-- "Price missing" means AutoTrader gave no usable result. Type your own price, or build the shortlist again later.
+- Selling prices come from AutoTrader asking prices. "Few similar adverts" means fewer than 5.
+- **No repair cost is taken off** the max bid. Inspect the car and allow for repairs yourself. Cars with no grade are marked "Not graded".
+- "Miles from last MOT" means the listing had no odometer. Check the real mileage before bidding.
+- A car AutoTrader could not price is under **Left off the list**. Open it and type your own price.
 
 ## If something goes wrong
 
 - **AutoTrader stopped the searches:** wait a few hours and try again. Do not keep retrying.
 - **A key is rejected:** the keys may have expired. Contact your supplier.
+- **The calendar says it is not up to date:** check the internet connection and press **Try again**. If it asks you to sign in again, connect again in Settings.
+- **The phone cannot open the page:** check it is on the office Wi-Fi, then close and reopen BidSmart (the computer's address can change).
 
 ## For the supplier
 
 - `.env` needs only the six entries listed in `.env.example`. Remove any other keys before copying it.
+- `credentials.json` is the Google "Desktop app" OAuth client. It is not in the install zip; copy it by hand.
 - The DVSA API key is revoked after 90 days without use. The DVSA client secret expires every 2 years.

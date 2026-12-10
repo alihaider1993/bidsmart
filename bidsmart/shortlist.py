@@ -29,8 +29,8 @@ def build_shortlist(
     again: Callable[[Car], Price],
     settings: Settings,
     rules: dict,
-    size: int = 20,
-    max_searches: int = 40,
+    size: int | None = None,
+    max_searches: int | None = None,
 ) -> Shortlist:
     """Places go first to cars selling below the lower-section price, then to the rest.
 
@@ -38,7 +38,10 @@ def build_shortlist(
     cars, or max_searches is reached. Every not-graded car is searched, a second
     time if there is no price, and listed whether or not it gets a place.
     """
-    lower = rules["shortlist_defaults"]["lower_section_below"]
+    defaults = rules["shortlist_defaults"]
+    size = defaults["size"] if size is None else size
+    max_searches = defaults["max_searches"] if max_searches is None else max_searches
+    lower = defaults["lower_section_below"]
     qualified, left_out, not_graded = [], [], []
     searches = cheaper = 0
     for result in ranked:

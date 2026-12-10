@@ -8,7 +8,7 @@ from bidsmart.autotrader import Price
 from bidsmart.graph import Result
 from bidsmart.money import Bid
 from bidsmart.dvsa import MotTest
-from bidsmart.output import write_excel
+from bidsmart.output import write_excel, write_picks
 from bidsmart.shortlist import Line, Shortlist
 from tests.factories import make_car
 
@@ -231,3 +231,20 @@ def test_every_car_list_shows_keepers_after_miles(tmp_path):
         sheet = rows(book[name])
         at = sheet[0].index("Miles") + 1
         assert (sheet[0][at], sheet[row][at]) == ("Keepers", keepers), name
+
+
+def test_my_picks_file_lists_each_car_with_its_sale_and_stop_price(tmp_path):
+    pick = {"card": {"sale": "2026-12-14", "reg": "AB13CDE", "name": "=TOYOTA AURIS", "year": 2013,
+                     "miles": 57886, "grade": None, "lot": "12", "place": "Colchester",
+                     "max_bid": 2710, "sell": 4270, "mot_expiry": "01/06/2027"},
+            "time": "10:30", "in_calendar": True}
+    path = tmp_path / "picks.xlsx"
+
+    write_picks([pick], path)
+
+    head, row = openpyxl.load_workbook(path).active.iter_rows(values_only=True)
+    car = dict(zip(head, row))
+    assert (car["Reg"], car["Sale time"], car["Max bid"], car["Grade"]) == (
+        "AB13CDE", "10:30", 2710, "Not graded")
+    assert car["Sale date"].date() == date(2026, 12, 14)
+    assert openpyxl.load_workbook(path).active.cell(2, 4).data_type == "s"  # never a formula

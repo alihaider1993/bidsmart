@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parent.parent
 def fake_project(tmp_path):
     for name in (
         "app.py", "main.py", "setup.bat", "BidSmart.bat", "INSTALL.md", "requirements.lock",
-        ".env.example", ".streamlit/config.toml", "bidsmart/run.py", "config/money.yaml",
+        ".env.example", "bidsmart/run.py", "bidsmart/web_static/logo.png", "config/money.yaml",
         # must never be packaged
-        ".env", ".env.backup", ".streamlit/secrets.toml", "data/cars.xlsx", "cache/x.json",
+        ".env", ".env.backup", "credentials.json", "output/google_token.json", "data/cars.xlsx", "cache/x.json",
         "output/settings.json", "tests/test_x.py", ".git/config", "bidsmart/__pycache__/run.pyc",
         "config/private.txt", "PLAN.md",
     ):
@@ -31,7 +31,7 @@ def test_package_holds_only_what_the_tool_needs_to_run(tmp_path):
 
     assert sorted(files) == sorted(f"BidSmart/{name}" for name in (
         "app.py", "main.py", "setup.bat", "BidSmart.bat", "INSTALL.md", "requirements.lock",
-        ".env.example", ".streamlit/config.toml", "bidsmart/run.py", "config/money.yaml"))
+        ".env.example", "bidsmart/run.py", "bidsmart/web_static/logo.png", "config/money.yaml"))
 
 
 def test_batch_files_get_windows_line_endings(tmp_path):
@@ -45,7 +45,8 @@ def test_real_project_has_every_file_the_package_expects(tmp_path):
     files = packaged(tmp_path, ROOT)
 
     for name in ("setup.bat", "BidSmart.bat", "INSTALL.md", "requirements.lock",
-                 "bidsmart/run.py", "config/autotrader.yaml"):
+                 "bidsmart/run.py", "config/autotrader.yaml",
+                 "app.py", "bidsmart/web_static/index.html", "bidsmart/web_static/app.js"):
         assert f"BidSmart/{name}" in files
 
 

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BidSmart: ZAK Motors</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="head">
+    <img class="logo" src="logo.png" alt="ZAK Motors, drive your dream" width="162" height="80">
+    <nav id="nav" aria-label="Screens" hidden>
+      <button type="button" data-view="cars">Today's cars</button>
+      <button type="button" data-view="picks" id="picks-tab">My Picks</button>
+      <button type="button" data-view="settings" id="settings-tab" hidden>Settings</button>
+    </nav>
+    <div class="upload" id="upload" hidden>
+      <label class="button main">Upload Manheim file<input type="file" accept=".xlsx" id="file"></label>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="notices" aria-live="polite"></div>
+  <div id="app"><p class="sub">Opening BidSmart.</p></div>
+  <p class="small">Max bids are estimates. The VAT working has not yet been confirmed by an accountant. No repair cost is taken off, so inspect the car first.</p>
+</main>
+<div class="bar" id="bar" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

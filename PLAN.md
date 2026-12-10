@@ -3,30 +3,31 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. Step 13: setup package built (`python make_package.py` makes `output\BidSmart-install.zip`) and the current package (with the shortlist changes) clean-installed in a test folder on the owner's PC. Next: the owner installs it, then on ZAK Motors' PC. 303 tests pass.
-- Start the page: `.venv\Scripts\python.exe -m streamlit run app.py`.
+- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 342 tests pass.
+- Next: the owner makes the Google connection (`credentials.json`) and the calendar is tested against a real account; a live run from the new screen; then install on the owner's PC and ZAK Motors' PC (`python make_package.py` makes `output\BidSmart-install.zip`).
+- Start the page: `.venv\Scripts\python.exe app.py`.
 - 2026-12-10: the owner removed repair costs from the tool altogether. It does not use Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 
 ## Purpose
-A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF), a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which 10-20 are worth bidding on and the most to bid on each. They run the tool themselves.
+A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF), a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which are worth bidding on (up to 40) and the most to bid on each. They run the tool themselves.
 
 **Goals:** a trustworthy shortlist; a max bid the customer can check line by line; usable without a developer.
 
-**Non-goals:** placing bids; CAP pricing; hosting or user accounts.
+**Non-goals:** placing bids; CAP pricing; hosting or user accounts; BCA exports (dropped for now).
 
 **Failure, even if it runs:** a bad or unchecked car presented as sound; a max bid that loses money; a missing value silently treated as good.
 
 ## Approaches
 | Option | Trade-off |
 |---|---|
-| **Local Streamlit page (chosen)** | Easy to use and see progress; needs installing on the customer's PC |
+| **Local web page (chosen)** | Easy to use and see progress; needs installing on the customer's PC. Streamlit at first, replaced by our own page on 2026-12-10 |
 | Double-click script producing Excel | Quicker to build; poor visibility of progress and errors |
 | Hosted website | Any device; hosting, logins, and AutoTrader more likely to block a server |
 
 ## Constraints
-- Python 3.12, LangGraph, Playwright, Streamlit, pytest.
+- Python 3.12, LangGraph, Playwright, pytest. The page uses Python's own web server.
 - AutoTrader is the only price source and is scraped. Search 1-2 at a time, a few seconds apart. On a block or CAPTCHA, stop and mark "price missing". Never work around a block.
 - DVLA and DVSA keys are available. The owner's API keys are used and sit in `.env` on the customer's PC.
 
@@ -37,9 +38,15 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
-7. Calculate max bids, apply the max bid limit, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with a "Keepers" column (Manheim's "Number of Keepers") after Miles, and with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
+7. Calculate max bids, apply the max bid limit, show up to 40 cars plus the other lists. Download as Excel **(builder's call)**, with a "Keepers" column (Manheim's "Number of Keepers") after Miles, and with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
 
-The 20 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 20 such cheaper cars are found, up to 40 graded searches in a run **(builder's call)**.
+The 40 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 40 such cheaper cars are found, up to 60 graded searches in a run **(builder's call)**.
+
+## My Picks and reminders (2026-12-10)
+- Picks are saved in `output/picks.json` and survive restarts and new uploads; a newer export updates a picked car's sale date and max bid.
+- Each pick with a sale date has a Google Calendar entry showing the reg and the price to stop at, with reminders at 6pm the day before and 8am on the day (email too, if ticked). Removing the pick deletes the entry. Manheim gives no sale time, so the customer types it.
+- Without Google connected, picks still work and are sent once connected.
+- Phone: on the office Wi-Fi only, behind a passcode (6 characters or more, 5 tries). Off until a passcode is set. Phones cannot upload or change settings. The connection is not encrypted, so it is for the office network only.
 
 ## Excel export
 - Row 1 is a notice; headers are rows 2-3 ("Number Of" over "Keys").
@@ -134,15 +141,16 @@ Build one at a time; do not start the next until the check passes.
 | 8 | Ranking | Ranked list from a real export looks sensible |
 | 9 | AutoTrader agent | 3 cars match a manual search; stops cleanly if blocked |
 | 10 | Max bids and output | Hand calculation matches for one Margin and one Commercial car |
-| 11 | Streamlit page | Upload to download works, including typing in a missing price |
+| 11 | Customer's page | Upload to download works, including typing in a missing price |
 | 12 | Full run | Real 100-200 car export: time it, cost it, sanity-check the shortlist |
 | 13 | One-click installer | Installs and runs on a PC without Python |
 
 ## Layout
-bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, ranking.py, autotrader.py, money.py, output.py, graph.py), app.py, config/, tests/, data/, cache/, output/
+bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, ranking.py, autotrader.py, money.py, output.py, graph.py, cards.py, picks.py, gcal.py, latest.py, web.py, web_static/), app.py, config/, tests/, data/, cache/, output/
 
 ## Before handover
 - DVSA revokes an API key unused for 90 days, and the client secret expires every 2 years. The handover notes must say so.
 - Test the installer on a PC with Windows Smart App Control on. It blocks some unsigned Python files (it blocked pandas 3.1.2 during setup).
 - Accountant confirms the VAT formulas.
+- Google connection made, and checked that the sign-in still works after more than 7 days.
 - Check that the DVLA and DVSA terms allow the owner's keys to be used on the customer's PC.

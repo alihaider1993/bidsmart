@@ -3,6 +3,8 @@
 # Starting settings for this customer, who mostly buys cars worth under £5,000
 # and some under £10,000. Ages are in years.
 shortlist_defaults:
+  size: 40                  # most cars offered from one export
+  max_searches: 60          # most graded cars searched on AutoTrader in a run
   min_age: 6                # newer cars are not searched
   older_group_age: 10       # this age and over takes turns with the rest
   max_bid_limit: 20000      # cars with a higher max bid are left out

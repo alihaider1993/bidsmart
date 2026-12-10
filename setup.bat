@@ -27,7 +27,7 @@ echo Installing the browser used for AutoTrader...
 if errorlevel 1 goto failed
 
 echo Checking that Windows allows everything to run...
-".venv\Scripts\python.exe" -c "import numpy, pandas, pyarrow, streamlit, playwright.sync_api, langgraph.graph, openpyxl, yaml, httpx, dotenv"
+".venv\Scripts\python.exe" -c "import playwright.sync_api, langgraph.graph, openpyxl, yaml, httpx, dotenv"
 if errorlevel 1 (
     echo Windows blocked part of the install. Send a photo of this window to your supplier.
     goto failed

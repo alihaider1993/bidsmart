@@ -1,0 +1,394 @@
+"use strict";
+
+const app = document.getElementById("app");
+const ui = { view: "cars", search: "", sort: "best", filters: new Set(), open: new Set(), error: "", saved: false, confirmClear: false };
+let data = null;
+let timer = null;
+
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const gbp = (n) => "£" + Math.round(n).toLocaleString("en-GB");
+const day = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+const shortDay = (iso) => day(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const longDay = (iso) => day(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+const daysAway = (iso) => Math.round((day(iso) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+const away = (iso) => {
+  const n = daysAway(iso);
+  return n < 0 ? "Sale passed" : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+};
+
+const FILTERS = {
+  cheap: ["Under £5,000", (c) => c.cheaper],
+  graded: ["Graded only", (c) => c.grade !== null],
+  automatic: ["Automatic", (c) => c.gearbox === "Automatic"],
+  miles: ["Under 80,000 miles", (c) => c.miles !== null && c.miles < 80000],
+};
+const lotNumber = (c) => parseInt(c.lot, 10) || Infinity;
+const SORTS = {
+  best: ["Best first", () => 0],
+  lot: ["Lot number", (a, b) => lotNumber(a) - lotNumber(b) || 0],
+  bid: ["Highest bid", (a, b) => b.max_bid - a.max_bid],
+  miles: ["Fewest miles", (a, b) => (a.miles ?? Infinity) - (b.miles ?? Infinity) || 0],
+};
+
+async function call(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST",
+    headers: { "X-BidSmart": "1" },
+    body: body instanceof Blob ? body : JSON.stringify(body),
+  };
+  let reply;
+  try {
+    reply = await fetch(path, options);
+  } catch {
+    throw new Error("BidSmart is not running. Start it on the office computer, then reload this page.");
+  }
+  const answer = await reply.json().catch(() => ({}));
+  if (!reply.ok) {
+    const error = new Error(answer.error || "Something went wrong.");
+    error.status = reply.status;
+    throw error;
+  }
+  return answer;
+}
+
+async function load() {
+  clearTimeout(timer);
+  const wasRunning = data?.job.running;
+  try {
+    const fresh = await call("/api/state");
+    const first = data === null;
+    data = fresh;
+    // Redrawing would wipe a half-typed form, so only the notices move on.
+    const typing = ui.view === "settings" || app.contains(document.activeElement) && document.activeElement.matches("input");
+    if (first || (!data.job.running && (!typing || wasRunning))) draw();
+    else chrome();
+    if (data.job.running) timer = setTimeout(load, 1000);
+  } catch (error) {
+    if (error.status === 401) return login();
+    data = null;
+    app.innerHTML = `<div class="notice bad" role="alert">${esc(error.message)}</div>`;
+  }
+}
+
+/** Send a change, then show what the computer now holds. */
+async function act(path, body) {
+  ui.error = "";
+  try {
+    const answer = await call(path, body);
+    await load();
+    if (data) draw();
+    return answer;
+  } catch (error) {
+    if (error.status === 401) return login();
+    ui.error = error.message;
+    chrome();
+    scrollTo(0, 0);
+  }
+}
+
+function login(message = "") {
+  data = null;
+  document.getElementById("nav").hidden = true;
+  document.getElementById("upload").hidden = true;
+  document.getElementById("bar").hidden = true;
+  document.getElementById("notices").innerHTML = "";
+  app.innerHTML = `<form class="login" id="login"><h1>Enter the passcode</h1>
+    <p class="sub">It is set in Settings on the BidSmart computer.</p>
+    <label>Passcode<input type="password" name="passcode" required autocomplete="current-password"></label>
+    <button class="main">Open BidSmart</button>
+    <p class="why" role="alert">${esc(message)}</p></form>`;
+}
+
+const pickedRegs = () => new Set(data.picks.map((p) => p.card.reg));
+const total = () => data.picks.reduce((sum, p) => sum + p.card.max_bid, 0);
+
+function pickButton(c) {
+  const on = pickedRegs().has(c.reg);
+  return `<button type="button" class="${on ? "on" : ""}" aria-pressed="${on}" data-pick="${esc(c.reg)}" data-focus="pick-${esc(c.reg)}">${on ? "In My Picks" : "Add to My Picks"}</button>`;
+}
+
+function priceForm(c) {
+  return `<form class="price" data-price="${esc(c.reg)}">
+    <label>Your own advert price (£)<input type="number" name="price" min="1" step="1" required data-focus="price-${esc(c.reg)}"></label>
+    <button>Work out max bid</button></form>`;
+}
+
+function card(c, { why = false, priceable = true } = {}) {
+  const miles = c.miles === null ? "Miles unknown" : `${c.miles.toLocaleString("en-GB")} miles`;
+  const facts = [c.year, miles, c.gearbox, c.keepers === null ? null : `${c.keepers} keeper${c.keepers === 1 ? "" : "s"}`];
+  const sale = c.sale ? `Sale ${shortDay(c.sale)} (${away(c.sale).toLowerCase()})` : "Sale date not announced";
+  const place = [c.lot ? `Lot ${c.lot}` : null, c.place].filter(Boolean).join(", ");
+  const key = `car-${c.reg}`;
+  const sum = c.sum.length ? `<dl>${c.sum.map(([label, amount]) =>
+    `<dt>${esc(label)}</dt><dd>${amount < 0 ? "−" : ""}${gbp(Math.abs(amount))}</dd>`).join("")}
+    <dt class="total">Bid up to</dt><dd class="total">${gbp(c.max_bid)}</dd></dl>` : "";
+  return `<article class="car ${pickedRegs().has(c.reg) ? "picked" : ""}">
+    <div class="top"><div><span class="plate">${esc(c.reg)}</span><h2>${esc(c.name)}</h2></div>
+      ${c.max_bid ? `<div class="bid">Bid up to<b>${gbp(c.max_bid)}</b>sells ${gbp(c.sell)}</div>` : ""}</div>
+    <div class="meta">${esc(facts.filter(Boolean).join(" · "))}<br>${esc([sale, place].filter(Boolean).join(" · "))}</div>
+    ${why && c.note ? `<p class="why">${esc(c.note)}</p>` : ""}
+    ${c.chips.map(([text, tone]) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`).join("")}
+    <details data-key="${esc(key)}" ${ui.open.has(key) ? "open" : ""}><summary data-focus="${esc(key)}">MOT history and bid sum</summary>
+      ${c.derivative ? `<p>${esc(c.derivative)}${c.colour ? `, ${esc(c.colour)}` : ""}</p>` : ""}
+      <p><strong>MOT expires:</strong> ${esc(c.mot_expiry || "Not known")}</p>
+      <p><strong>Fails:</strong> ${esc(c.fails || "None")}</p>
+      <p><strong>Advisories:</strong> ${esc(c.advisories || "None")}</p>
+      <p><strong>VAT:</strong> ${esc(c.vat || "Not given")} · <strong>Score:</strong> ${esc(c.score ?? "None")}</p>
+      ${sum}${priceable ? priceForm(c) : ""}</details>
+    ${c.max_bid ? pickButton(c) : ""}</article>`;
+}
+
+function matches(c) {
+  const words = ui.search.trim().toLowerCase().replace(/\s+/g, " ");
+  const text = `${c.reg} ${c.name} ${c.derivative || ""}`.toLowerCase();
+  return !words || text.includes(words) || c.reg.toLowerCase().includes(words.replace(/ /g, ""));
+}
+
+function results() {
+  const list = data.cars.filter((c) => matches(c) && [...ui.filters].every((f) => FILTERS[f][1](c)))
+    .sort(SORTS[ui.sort][1]);
+  const section = (title, cars) => cars.length
+    ? `<h3>${title} (${cars.length})</h3><div class="grid">${cars.map((c) => card(c)).join("")}</div>` : "";
+  const lower = gbp(data.lower);
+  let html = section(`Selling under ${lower}`, list.filter((c) => c.cheaper))
+    + section(`Selling at ${lower} and over`, list.filter((c) => !c.cheaper));
+  if (!html) html = `<p class="sub">${data.cars.length ? "No cars match. Clear the search or a filter." : "No cars are worth bidding on in this file."}</p>`;
+  // The other cars follow the search, so a reg can always be found.
+  for (const group of data.others) {
+    const cars = group.cars.filter(matches);
+    if (!cars.length) continue;
+    const key = `group-${group.title}`;
+    const priceable = group.title.startsWith("No grade") || group.title.startsWith("Left off");
+    const open = ui.open.has(key) || ui.search.trim() !== "";
+    html += `<details class="group" data-key="${esc(key)}" ${open ? "open" : ""}>
+      <summary data-focus="${esc(key)}">${esc(group.title)} (${cars.length})</summary>
+      <div class="grid">${cars.map((c) => card(c, { why: true, priceable })).join("")}</div></details>`;
+  }
+  return html;
+}
+
+function carsView() {
+  if (!data.file) {
+    return `<h1>Today's cars</h1><p class="sub">${data.local
+      ? "Upload today's Manheim search results (.xlsx) to see which cars are worth bidding on."
+      : "Nothing to show yet. Upload the Manheim file on the office computer."}</p>`;
+  }
+  return `<h1>Today's cars</h1>
+    <p class="sub">From ${esc(data.file)}. ${data.cars.length} worth bidding on.</p>
+    <div class="tools">
+      <input type="search" id="search" placeholder="Search reg or model" aria-label="Search reg or model" value="${esc(ui.search)}">
+      <select id="sort" aria-label="Sort by" data-focus="sort">${Object.entries(SORTS).map(([key, [label]]) =>
+        `<option value="${key}" ${key === ui.sort ? "selected" : ""}>${label}</option>`).join("")}</select>
+      ${Object.entries(FILTERS).map(([key, [label]]) =>
+        `<button type="button" class="${ui.filters.has(key) ? "on" : ""}" aria-pressed="${ui.filters.has(key)}" data-filter="${key}" data-focus="filter-${key}">${label}</button>`).join("")}
+      <a class="button" href="/api/excel" download>Download Excel</a>
+    </div>
+    <div id="results">${results()}</div>`;
+}
+
+function calendarLine() {
+  const { available, connected, error } = data.calendar;
+  if (connected) {
+    return `<p><strong>Google Calendar is connected.</strong> Reminders: 6pm the day before and 8am on the sale day.</p>
+      ${error ? `<p class="why">Not all entries are up to date: ${esc(error)}. <button type="button" data-sync data-focus="sync">Try again</button></p>` : ""}`;
+  }
+  return `<p><strong>No reminders yet.</strong> Your picks are saved, but Google Calendar is not connected.${
+    data.local && available ? ' <button type="button" data-view="settings">Connect it in Settings</button>' : ""}</p>
+    ${error ? `<p class="why">${esc(error)}</p>` : ""}`;
+}
+
+function pickRow(pick) {
+  const c = pick.card;
+  const place = [c.lot ? `Lot ${c.lot}` : null, c.place, c.grade === null ? "Not graded" : null].filter(Boolean).join(" · ");
+  const calendar = !data.calendar.connected ? "" : pick.in_calendar ? "In your calendar"
+    : c.sale ? "Not in your calendar yet" : "No sale date, so no calendar entry";
+  return `<div class="row"><div><span class="plate">${esc(c.reg)}</span><br>${esc(c.name)}
+      <p class="sub">${esc([place, calendar].filter(Boolean).join(" · "))}</p></div>
+    <div>${c.sale ? `<label>Sale time<input type="time" value="${esc(pick.time)}" data-time="${esc(c.reg)}" data-focus="time-${esc(c.reg)}"></label>` : ""}</div>
+    <div class="bid">Stop at<b>${gbp(c.max_bid)}</b></div>
+    <button type="button" data-remove="${esc(c.reg)}" aria-label="Remove ${esc(c.reg)}">Remove</button></div>`;
+}
+
+function picksView() {
+  if (!data.picks.length) {
+    return `<h1>My Picks</h1><p class="sub">Nothing picked yet. Go to Today's cars and add the ones you want to bid on.</p>`;
+  }
+  const days = [...new Set(data.picks.map((p) => p.card.sale))];
+  return `<h1>My Picks</h1><p class="sub">Grouped by sale day, soonest first.</p>
+    <div class="box totals"><div><b>${data.picks.length}</b><span>cars to bid on</span></div>
+      <div><b>${gbp(total())}</b><span>total if you won every one at the max bid</span></div></div>
+    <div class="box">${calendarLine()}<p class="sub">Manheim's file gives the sale day, not the time. Type the time if you know it.</p></div>
+    ${days.map((d) => `<h3>${d ? esc(longDay(d)) : "Sale date not announced"}${
+      d ? `<span class="when ${daysAway(d) <= 1 ? "soon" : ""}">${away(d)}</span>` : ""}</h3>
+      ${data.picks.filter((p) => p.card.sale === d).map(pickRow).join("")}`).join("")}
+    <div class="actions"><a class="button main" href="/api/picks.xlsx" download>Download My Picks</a>
+      <button type="button" data-clear data-focus="clear">${ui.confirmClear ? "Yes, remove all my picks" : "Clear all"}</button></div>`;
+}
+
+function settingsView() {
+  const s = data.settings;
+  const number = (name, label, value, step = 1) =>
+    `<label>${label}<input type="number" name="${name}" min="0" step="${step}" value="${esc(value ?? "")}"></label>`;
+  const { available, connected } = data.calendar;
+  const google = connected
+    ? `<p>Connected. <button type="button" data-google="disconnect">Disconnect</button></p>`
+    : available
+      ? `<p>Not connected. <button type="button" class="main" data-google="connect">Connect Google Calendar</button></p>`
+      : `<p>Not set up yet: your supplier needs to add the file <strong>credentials.json</strong> to the BidSmart folder.</p>`;
+  const address = s.phone_address ? `http://${s.phone_address}:${location.port}` : null;
+  return `<h1>Settings</h1><p class="sub">Car and cost changes apply to the next file you upload.</p>
+  <form class="settings" id="settings">
+    <fieldset><legend>Which cars</legend><div class="fields">
+      ${number("min_age", "Youngest age (years)", s.min_age)}
+      ${number("max_age", "Oldest age (years), blank for any", s.max_age)}
+      ${number("max_miles", "Most miles, blank for any", s.max_miles)}
+      ${number("max_bid_limit", "Highest max bid (£)", s.max_bid_limit)}
+      ${number("min_bid", "Lowest max bid (£)", s.min_bid)}
+      <label>Only these makes (comma separated)<input name="include" value="${esc(s.include)}"></label>
+      <label>Never these makes (comma separated)<input name="exclude" value="${esc(s.exclude)}"></label>
+    </div></fieldset>
+    <fieldset><legend>Your costs</legend><div class="fields">
+      ${number("transport", "Transport (£)", s.transport)}
+      ${number("preparation", "Preparation (£)", s.preparation)}
+      ${number("discount", "Taken off the AutoTrader price (%)", s.discount, "any")}
+      <label>Your postcode (for AutoTrader)<input name="postcode" value="${esc(s.postcode)}" required></label>
+    </div></fieldset>
+    <fieldset><legend>Google Calendar</legend>${google}
+      <p><label><input type="checkbox" name="email" ${s.email ? "checked" : ""}> Email the reminders too</label></p></fieldset>
+    <fieldset><legend>Phone</legend>
+      <p>${s.phone_on
+        ? `Phone access is on. On the office Wi-Fi, open <strong>${esc(address || "this computer's address")}</strong> on the phone.`
+        : "Phone access is off. Set a passcode to use BidSmart on a phone on the office Wi-Fi."}</p>
+      <div class="fields"><label>${s.phone_on ? "New passcode, blank to keep it" : "Passcode, at least 6 characters"}<input type="password" name="passcode" minlength="6" autocomplete="new-password"></label></div>
+      ${s.phone_on ? '<p><label><input type="checkbox" name="phone_off"> Switch phone access off</label></p>' : ""}</fieldset>
+    <button class="main">Save settings</button> <span role="status">${ui.saved ? "Saved." : ""}</span>
+  </form>`;
+}
+
+/** The parts around the screen: tabs, notices and the bar of picks. */
+function chrome() {
+  if (!data) return;
+  document.getElementById("nav").hidden = false;
+  document.getElementById("settings-tab").hidden = !data.local;
+  document.getElementById("upload").hidden = !data.local;
+  document.getElementById("file").disabled = data.job.running;
+  document.getElementById("picks-tab").textContent = `My Picks (${data.picks.length})`;
+  document.querySelectorAll("nav button").forEach((button) => {
+    const current = button.dataset.view === ui.view;
+    button.classList.toggle("on", current);
+    button.toggleAttribute("aria-current", current);
+  });
+  const notices = [];
+  if (data.job.running) notices.push(["busy", `${data.job.message}. A second window opens for AutoTrader: leave it alone until this finishes.`]);
+  if (ui.error) notices.push(["bad", ui.error]);
+  if (data.job.error) notices.push(["bad", data.job.error]);
+  if (data.blocked && ui.view === "cars") notices.push(["", "AutoTrader stopped the searches. Cars it did not price are under “Left off the list”; you can type their prices in."]);
+  document.getElementById("notices").innerHTML = notices.map(([tone, text]) =>
+    `<div class="notice ${tone}" ${tone === "bad" ? 'role="alert"' : ""}>${esc(text)}</div>`).join("");
+  const bar = document.getElementById("bar");
+  bar.hidden = !data.picks.length || ui.view !== "cars";
+  bar.innerHTML = `<span>${data.picks.length} picked · ${gbp(total())}</span><button type="button" data-view="picks">View My Picks</button>`;
+}
+
+function draw() {
+  const focused = document.activeElement?.dataset?.focus;
+  if (ui.view === "settings" && !data.local) ui.view = "cars";
+  app.innerHTML = { cars: carsView, picks: picksView, settings: settingsView }[ui.view]();
+  chrome();
+  if (focused) app.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+}
+
+document.addEventListener("click", async (event) => {
+  const target = event.target.closest("[data-view],[data-filter],[data-pick],[data-remove],[data-clear],[data-sync],[data-google]");
+  if (!target || !data) return;
+  const set = target.dataset;
+  if (!("clear" in set)) ui.confirmClear = false;
+  if (set.view) {
+    ui.view = set.view;
+    ui.error = "";
+    ui.saved = false;
+    draw();
+    scrollTo(0, 0);
+  } else if (set.filter) {
+    ui.filters.has(set.filter) ? ui.filters.delete(set.filter) : ui.filters.add(set.filter);
+    draw();
+  } else if (set.pick) {
+    act(pickedRegs().has(set.pick) ? "/api/unpick" : "/api/pick", { reg: set.pick });
+  } else if (set.remove) {
+    act("/api/unpick", { reg: set.remove });
+  } else if ("clear" in set) {
+    // Asked twice, in the page: no pop-up.
+    if (!ui.confirmClear) { ui.confirmClear = true; draw(); return; }
+    ui.confirmClear = false;
+    act("/api/clear", {});
+  } else if ("sync" in set) {
+    act("/api/sync", {});
+  } else if (set.google === "connect") {
+    const answer = await act("/api/google/connect", {});
+    if (answer?.url) location.assign(answer.url);
+  } else if (set.google === "disconnect") {
+    act("/api/google/disconnect", {});
+  }
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target.id !== "search") return;
+  ui.search = event.target.value;
+  document.getElementById("results").innerHTML = results();
+});
+
+document.addEventListener("change", async (event) => {
+  const target = event.target;
+  if (target.id === "sort") {
+    ui.sort = target.value;
+    document.getElementById("results").innerHTML = results();
+  } else if (target.dataset.time) {
+    act("/api/time", { reg: target.dataset.time, time: target.value });
+  } else if (target.id === "file" && target.files[0]) {
+    const file = target.files[0];
+    ui.view = "cars";
+    await act(`/api/upload?name=${encodeURIComponent(file.name)}`, file);
+    target.value = "";
+  }
+});
+
+// What the customer opened stays open when the screen is redrawn. Only their
+// clicks count: a search also opens groups, and clearing it should close them.
+document.addEventListener("click", (event) => {
+  const details = event.target.closest("summary")?.parentElement;
+  const key = details?.dataset.key;
+  if (key) details.open ? ui.open.delete(key) : ui.open.add(key);
+});
+
+document.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const values = Object.fromEntries(new FormData(form));
+  if (form.id === "login") {
+    try {
+      await call("/api/login", { passcode: values.passcode });
+      load();
+    } catch (error) {
+      login(error.message);
+    }
+  } else if (form.dataset.price) {
+    act("/api/price", { reg: form.dataset.price, price: Number(values.price) });
+  } else if (form.id === "settings") {
+    const numbers = ["min_age", "max_age", "max_miles", "max_bid_limit", "min_bid", "transport", "preparation", "discount"];
+    for (const name of numbers) values[name] = values[name] === "" ? null : Number(values[name]);
+    values.email = "email" in values;
+    values.phone_off = "phone_off" in values;
+    ui.saved = false;
+    const answer = await act("/api/settings", values);
+    if (answer) {
+      ui.saved = true;
+      draw();
+    }
+  }
+});
+
+// Picks changed on the phone show up when this screen is looked at again.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && data) load(); });
+
+load();

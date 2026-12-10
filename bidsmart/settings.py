@@ -1,4 +1,4 @@
-"""The money values the customer changed, kept between runs."""
+"""The values the customer changed, kept between runs."""
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -9,9 +9,24 @@ from bidsmart.ranking import load_money_rules
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "output" / "settings.json"
 
 
-def save_settings(path: Path, settings: Settings) -> None:
+def save_settings(path: Path, settings: Settings, options: dict | None = None) -> None:
+    """Without options, the ones already saved are kept."""
+    options = options if options is not None else load_options(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"settings": asdict(settings)}, indent=2), encoding="utf-8")
+    path.write_text(json.dumps({"settings": asdict(settings), "options": options}, indent=2),
+                    encoding="utf-8")
+
+
+def load_options(path: Path) -> dict:
+    """Which cars to look at, email reminders, and the phone passcode (None: no phone access)."""
+    options = {"min_age": load_money_rules()["shortlist_defaults"]["min_age"], "max_age": None,
+               "max_miles": None, "include": "", "exclude": "", "email": True, "passcode": None}
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))["options"]
+        options.update({key: value for key, value in saved.items() if key in options})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return options
 
 
 def load_settings(path: Path) -> Settings | None:

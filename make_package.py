@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent
 # Only these go in. Keys, exports, results and saved searches can never be added by accident.
 INCLUDE = (
     "app.py", "main.py", "setup.bat", "BidSmart.bat", "INSTALL.md", "requirements.lock",
-    ".env.example", ".streamlit/config.toml", "bidsmart/*.py", "config/*.yaml",
+    ".env.example", "bidsmart/*.py", "bidsmart/web_static/*", "config/*.yaml",
 )
 
 
