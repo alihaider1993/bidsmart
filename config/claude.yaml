@@ -1,0 +1,5 @@
+# Claude writes the risk notes and checks the adverts. It never sets a price or a bid.
+model: claude-haiku-5-5
+effort: low             # low is enough for short, fixed-shape answers
+max_tokens: 2000        # includes the model's thinking
+at_once: 5              # risk notes written at the same time

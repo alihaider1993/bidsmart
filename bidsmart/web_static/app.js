@@ -114,6 +114,22 @@ function priceForm(c) {
     <button>Work out max bid</button></form>`;
 }
 
+function riskNote(risk) {
+  if (!risk) return "";
+  const levels = { high: "High risk", medium: "Some risk", low: "Low risk" };
+  return `<div class="risk ${esc(risk.level)}"><strong>Check before bidding · ${levels[risk.level]}</strong>
+    <p>${esc(risk.summary)}</p>
+    ${risk.check.length ? `<ul>${risk.check.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : ""}
+    <small>Written by Claude (AI) from the MOT history. It can be wrong.</small></div>`;
+}
+
+function removedAdverts(c) {
+  if (!c.removed.length) return "";
+  return `<p><strong>Adverts Claude says are another version</strong> (${
+    c.removed_used ? "left out of the price" : "still in the price while you compare"}):</p>
+    <ul>${c.removed.map(([title, price, why]) => `<li>${esc(title)}, ${gbp(price)}: ${esc(why)}</li>`).join("")}</ul>`;
+}
+
 function card(c, { why = false, priceable = true } = {}) {
   const miles = c.miles === null ? "Miles unknown" : `${c.miles.toLocaleString("en-GB")} miles`;
   const facts = [c.year, miles, c.gearbox, c.keepers === null ? null : `${c.keepers} keeper${c.keepers === 1 ? "" : "s"}`];
@@ -129,13 +145,14 @@ function card(c, { why = false, priceable = true } = {}) {
     <div class="meta">${esc(facts.filter(Boolean).join(" · "))}<br>${esc([sale, place].filter(Boolean).join(" · "))}</div>
     ${why && c.note ? `<p class="why">${esc(c.note)}</p>` : ""}
     ${c.chips.map(([text, tone]) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`).join("")}
+    ${riskNote(c.risk)}
     <details data-key="${esc(key)}" ${ui.open.has(key) ? "open" : ""}><summary data-focus="${esc(key)}">MOT history and bid sum</summary>
       ${c.derivative ? `<p>${esc(c.derivative)}${c.colour ? `, ${esc(c.colour)}` : ""}</p>` : ""}
       <p><strong>MOT expires:</strong> ${esc(c.mot_expiry || "Not known")}</p>
       <p><strong>Fails:</strong> ${esc(c.fails || "None")}</p>
       <p><strong>Advisories:</strong> ${esc(c.advisories || "None")}</p>
       <p><strong>VAT:</strong> ${esc(c.vat || "Not given")} · <strong>Score:</strong> ${esc(c.score ?? "None")}</p>
-      ${sum}${priceable ? priceForm(c) : ""}</details>
+      ${sum}${removedAdverts(c)}${priceable ? priceForm(c) : ""}</details>
     ${c.max_bid ? pickButton(c) : ""}</article>`;
 }
 
@@ -262,6 +279,13 @@ function settingsView() {
         : "Phone access is off. Set a passcode to use BidSmart on a phone on the office Wi-Fi."}</p>
       <div class="fields"><label>${s.phone_on ? "New passcode, blank to keep it" : "Passcode, at least 6 characters"}<input type="password" name="passcode" minlength="6" autocomplete="new-password"></label></div>
       ${s.phone_on ? '<p><label><input type="checkbox" name="phone_off"> Switch phone access off</label></p>' : ""}</fieldset>
+    <fieldset><legend>Claude (AI)</legend>
+      <p><label><input type="checkbox" name="risk_notes" ${s.risk_notes ? "checked" : ""}> Write what to check on each shortlisted car, from its MOT history</label></p>
+      <div class="fields"><label>Check that AutoTrader adverts are the same version of the car<select name="advert_check">${
+        [["off", "Off"], ["compare", "Compare only"], ["use", "Use for bids"]]
+          .map(([value, label]) => `<option value="${value}" ${value === s.advert_check ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
+      <p class="sub">Compare only: bids stay as they are, and a car shows what Claude would bid. Use for bids: Claude leaves out adverts for other versions, which can raise or lower a bid.</p>
+      <p class="sub">Sent to Anthropic: the car's description, age, miles and MOT history, and advert wording. Never the registration, lot or your postcode.</p></fieldset>
     <button class="main">Save settings</button> <span role="status">${ui.saved ? "Saved." : ""}</span>
   </form>`;
 }
@@ -284,6 +308,7 @@ function chrome() {
   if (ui.error) notices.push(["bad", ui.error]);
   if (data.job.error) notices.push(["bad", data.job.error]);
   if (data.blocked && ui.view === "cars") notices.push(["", "AutoTrader stopped the searches. Cars it did not price are under “Left off the list”; you can type their prices in."]);
+  if (data.claude_problem && ui.view === "cars") notices.push(["", data.claude_problem]);
   document.getElementById("notices").innerHTML = notices.map(([tone, text]) =>
     `<div class="notice ${tone}" ${tone === "bad" ? 'role="alert"' : ""}>${esc(text)}</div>`).join("");
   const bar = document.getElementById("bar");
@@ -379,6 +404,7 @@ document.addEventListener("submit", async (event) => {
     for (const name of numbers) values[name] = values[name] === "" ? null : Number(values[name]);
     values.email = "email" in values;
     values.phone_off = "phone_off" in values;
+    values.risk_notes = "risk_notes" in values;
     ui.saved = false;
     const answer = await act("/api/settings", values);
     if (answer) {

@@ -5,7 +5,8 @@ Shortlists cars from a Manheim UK Excel export for bidding. Input: Manheim searc
 Full plan: see PLAN.md. Build one step at a time; do not start the next step until the current step's check passes.
 
 ## Stack
-- Python 3.12, LangGraph (orchestrator). No LLM in the tool, and no repair costs.
+- Python 3.12, LangGraph (orchestrator). No repair costs.
+- Claude Haiku (`anthropic` SDK, `config/claude.yaml`) writes MOT risk notes and checks AutoTrader adverts are the same version. It never sets a price or bid, is never sent a reg, lot, location or postcode, and BidSmart must work without it. `ANTHROPIC_API_KEY` is in `.env`; tests never call the real API.
 - openpyxl for Excel, httpx for APIs (DVLA, DVSA, Google Calendar), Playwright for AutoTrader, pytest for tests
 - The customer's page is served by Python's `http.server` (`bidsmart/web.py`) with plain HTML, CSS and JavaScript in `bidsmart/web_static/`
 

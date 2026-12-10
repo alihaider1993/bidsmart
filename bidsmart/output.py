@@ -11,11 +11,13 @@ from bidsmart.dvsa import mot_expiry
 from bidsmart.graph import Result
 from bidsmart.motfails import advisory_summary, fail_summary
 from bidsmart.ranking import load_money_rules
+from bidsmart.risk import RiskNote
 from bidsmart.shortlist import Line, Shortlist
 
 CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles", "Keepers"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
-    "Grade", "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Grade", "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "Check before bidding",
+    "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "VAT", "Profit", "Buyer fee",
     "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
@@ -25,7 +27,7 @@ MONEY_HEADINGS = {
 # Column widths in characters; anything longer wraps. Unlisted columns get 9.
 WIDTHS = {
     "Reg": 10, "Make": 11, "Model": 13, "Derivative": 24, "Gearbox": 10, "Year": 6, "Miles": 8, "Keepers": 8,
-    "Max bid": 9, "MOT expiry": 11, "MOT fails": 34, "MOT advisories": 70, "Why": 30, "Note": 24,
+    "Max bid": 9, "MOT expiry": 11, "MOT fails": 34, "MOT advisories": 70, "Check before bidding": 50, "Why": 30, "Note": 24,
     "Points off": 30, "Check": 22, "AutoTrader median": 11, "Price confidence": 11,
     "Grade": 11, "VAT": 11, "Score": 6, "Lot": 6, "Colour": 9, "Location": 13,
     "Sale date": 11, "Vendor": 16}
@@ -41,15 +43,18 @@ NOTES = [
     "Not graded: Manheim gave no grade. Such cars can be on the shortlist; check each before bidding.",
     "The Not graded sheet holds the ones without a place on the shortlist.",
     "Where the listing had no odometer, Miles is the last MOT reading (see Check). The car has likely done more.",
+    "Check before bidding is written by Claude, an AI, from the MOT history only. It can be wrong.",
 ]
 
 
 def write_excel(
-    shortlist: Shortlist, unverified: list[Result], dropped: list[Result], path: Path
+    shortlist: Shortlist, unverified: list[Result], dropped: list[Result], path: Path,
+    notes: dict[str, RiskNote] | None = None,
 ) -> None:
+    checks = notes or {}
     book = Workbook()
-    _shortlist_sheet(book.active, shortlist.cars)
-    _bid_sheet(book.create_sheet("Not graded"), shortlist.not_graded)
+    _shortlist_sheet(book.active, shortlist.cars, checks)
+    _bid_sheet(book.create_sheet("Not graded"), shortlist.not_graded, checks)
     _table(book.create_sheet("Not shortlisted"),
            CAR_HEADINGS + ["Why", "Selling price", "MOT expiry", "MOT fails", "MOT advisories"],
            [_car(line.result) + [line.note, line.bid.selling if line.bid else None,
@@ -59,10 +64,10 @@ def write_excel(
         _table(book.create_sheet(title), CAR_HEADINGS + ["Why", "MOT expiry", "MOT fails", "MOT advisories"],
                [_car(result) + ["; ".join(result.reasons), *_mot(result)]
                 for result in results])
-    notes = book.create_sheet("Notes")
+    about = book.create_sheet("Notes")
     for text in NOTES:
-        notes.append([text])
-    notes.column_dimensions["A"].width = 95
+        about.append([text])
+    about.column_dimensions["A"].width = 95
     path.parent.mkdir(parents=True, exist_ok=True)
     book.save(path)
 
@@ -87,7 +92,7 @@ def write_picks(picks: list[dict], path: Path) -> None:
     book.save(path)
 
 
-def _shortlist_sheet(sheet, lines: list[Line]) -> None:
+def _shortlist_sheet(sheet, lines: list[Line], checks: dict) -> None:
     sheet.title = "Shortlist"
     lower = load_money_rules()["shortlist_defaults"]["lower_section_below"]
     _table(sheet, SHORTLIST_HEADINGS, [])
@@ -98,24 +103,24 @@ def _shortlist_sheet(sheet, lines: list[Line]) -> None:
         _append(sheet, [title])
         sheet.cell(sheet.max_row, 1).font = Font(bold=True)
         for line in section:
-            _bid_row(sheet, line)
+            _bid_row(sheet, line, checks)
 
 
-def _bid_sheet(sheet, lines: list[Line]) -> None:
+def _bid_sheet(sheet, lines: list[Line], checks: dict) -> None:
     _table(sheet, SHORTLIST_HEADINGS, [])
     for line in lines:
-        _bid_row(sheet, line)
+        _bid_row(sheet, line, checks)
 
 
-def _bid_row(sheet, line: Line) -> None:
-    _append(sheet, _shortlist_row(line))
+def _bid_row(sheet, line: Line, checks: dict) -> None:
+    _append(sheet, _shortlist_row(line, checks.get(line.result.car.reg)))
     for column, heading in enumerate(SHORTLIST_HEADINGS, start=1):
         if heading in MONEY_HEADINGS:
             sheet.cell(sheet.max_row, column).number_format = "£#,##0"
     sheet.cell(sheet.max_row, SHORTLIST_HEADINGS.index("Max bid") + 1).font = Font(bold=True)
 
 
-def _shortlist_row(line: Line) -> list:
+def _shortlist_row(line: Line, risk: RiskNote | None) -> list:
     """Price and bid cells are blank for a car that could not be priced."""
     result, car, price, bid = line.result, line.result.car, line.price, line.bid
     priced = price is not None and price.ok
@@ -123,7 +128,7 @@ def _shortlist_row(line: Line) -> list:
     if priced:
         confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return _car(result) + [
-        car.grade or "Not graded", bid.max_bid if bid else None, bid.selling if bid else None, *_mot(result),
+        car.grade or "Not graded", bid.max_bid if bid else None, bid.selling if bid else None, *_mot(result), _check_text(risk),
         price.low if priced else None, price.median if priced else None,
         price.high if priced else None, price.matches if priced else None,
         confidence, line.note, result.score, car.vat,
@@ -131,6 +136,13 @@ def _shortlist_row(line: Line) -> list:
         bid.transport if bid else None, bid.preparation if bid else None,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]
+
+
+def _check_text(risk: RiskNote | None) -> str | None:
+    if risk is None:
+        return None
+    text = f"{risk.level.capitalize()}: {risk.summary}"
+    return f"{text} Check: {'; '.join(risk.check)}" if risk.check else text
 
 
 def _mot(result: Result) -> list:

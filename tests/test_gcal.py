@@ -135,3 +135,11 @@ def test_a_withdrawn_permission_asks_for_sign_in_again(tmp_path):
         google.save(None, {})
 
     assert google.connected() is False
+
+
+def test_entry_lists_what_to_check_when_there_is_a_note():
+    note = {"level": "high", "summary": "s", "check": ["Underside", "Brake pipes"]}
+
+    body = event_body({**CARD, "risk": note}, "10:30", email=False)
+
+    assert "Check: Underside; Brake pipes" in body["description"]

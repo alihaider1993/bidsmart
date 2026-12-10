@@ -8,7 +8,7 @@ import re
 import statistics
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -40,6 +40,7 @@ class Advert:
     year: int
     miles: int | None
     sponsored: bool  # paid placement or "You may also like"
+    subtitle: str = ""  # the seller's own few words
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,11 @@ class Price:
     low_confidence: bool = False
     error: str | None = None
     comparables: tuple[Advert, ...] = ()  # the adverts the price comes from
+    # Only when Claude checked the adverts:
+    removed: tuple[tuple[Advert, str], ...] = ()  # judged another version, with why
+    checked_median: int | None = None  # the median without those
+    rules_median: int | None = None  # the median with them
+    used_check: bool = False  # whether the price leaves the removed adverts out
 
 
 def search_url(car: Car, postcode: str) -> str:
@@ -101,11 +107,19 @@ def parse_adverts(blocks: list[str]) -> list[Advert]:
             year=int(year[1]),
             miles=_number(miles[1]) if miles else None,
             sponsored=lines[0].lower() in ("ad", "you may also like"),
+            subtitle=_subtitle(lines, title_at),
         ))
     return adverts
 
 
-def summarise(adverts: list[Advert], car: Car) -> Price:
+def _subtitle(lines: list[str], title_at: int) -> str:
+    """The line after the repeated title, unless it is already the next figure."""
+    line = lines[title_at + 2] if len(lines) > title_at + 2 else ""
+    figure = r"(Lower|Higher|Good|Great|Fair) price$|No rating$|[\d,]+ miles$|(19|20)\d\d\b|£"
+    return "" if re.match(figure, line) else line
+
+
+def summarise(adverts: list[Advert], car: Car, check=None, use: bool = False) -> Price:
     """Selling range from the adverts that really are for a similar car.
 
     AutoTrader mixes other models into results, so every advert is checked here.
@@ -122,6 +136,20 @@ def summarise(adverts: list[Advert], car: Car) -> Price:
     ]
     if not similar:
         return Price(ok=False, error="No similar cars found on AutoTrader")
+    rules = _range(similar, car)
+    removed = check(car, similar) if check else None
+    if removed is None:
+        return rules
+    kept = [advert for advert in similar if advert not in [out for out, _ in removed]]
+    if not kept:  # nothing left to compare with: keep the rule price
+        return replace(rules, rules_median=rules.median)
+    checked = _range(kept, car)
+    return replace(checked if use else rules, removed=tuple(removed), used_check=use,
+                   checked_median=checked.median, rules_median=rules.median)
+
+
+def _range(similar: list[Advert], car: Car) -> Price:
+    """The price range of the adverts closest to our car."""
     similar = sorted(similar, key=lambda advert: _distance(advert, car))[:CONFIG["closest_adverts"]]
     prices = sorted(advert.price for advert in similar)
     low, median, high = (statistics.quantiles(prices, n=4, method="inclusive")
@@ -189,6 +217,8 @@ class PriceSession:
         postcode: str,
         fetch: Callable[[str], list[str]] | None = None,
         wait: Callable[[], None] | None = None,
+        check: Callable[[Car, list[Advert]], list | None] | None = None,
+        use_check: bool = False,
     ):
         self._cache_dir = cache_dir
         self._postcode = postcode
@@ -196,6 +226,10 @@ class PriceSession:
         self._fetch = fetch or self._browser
         self._wait = wait or RateLimiter(1 / CONFIG["seconds_between_searches"]).wait
         self.blocked = False
+        self._check, self._use_check = check, use_check
+
+    def _summarise(self, blocks: list[str], car: Car) -> Price:
+        return summarise(parse_adverts(blocks), car, self._check, self._use_check)
 
     def __enter__(self) -> "PriceSession":
         return self
@@ -210,7 +244,7 @@ class PriceSession:
         name = "autotrader_" + hashlib.sha1(url.encode()).hexdigest()[:16]
         cached = None if fresh else read_cache(self._cache_dir, name)
         if cached is not None:
-            return summarise(parse_adverts(cached["blocks"]), car)
+            return self._summarise(cached["blocks"], car)
         if self.blocked:
             return Price(ok=False, error="AutoTrader blocked searches in this run")
         self._wait()
@@ -223,7 +257,7 @@ class PriceSession:
             return Price(ok=False, error=f"AutoTrader search failed ({type(error).__name__})")
         if blocks:  # an empty page may be a fault, so look again next time
             write_cache(self._cache_dir, name, {"blocks": blocks})
-        return summarise(parse_adverts(blocks), car)
+        return self._summarise(blocks, car)
 
 
 BLOCK_SIGNS = ("captcha", "access denied", "verify you are human", "just a moment",

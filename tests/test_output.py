@@ -1,3 +1,4 @@
+from bidsmart.risk import RiskNote
 from dataclasses import replace
 from datetime import date
 
@@ -248,3 +249,14 @@ def test_my_picks_file_lists_each_car_with_its_sale_and_stop_price(tmp_path):
         "AB13CDE", "10:30", 2710, "Not graded")
     assert car["Sale date"].date() == date(2026, 12, 14)
     assert openpyxl.load_workbook(path).active.cell(2, 4).data_type == "s"  # never a formula
+
+
+def test_risk_checks_have_their_own_column(tmp_path):
+    line = Line(Result(make_car(reg="AB13CDE"), "scored", 100))
+    notes = {"AB13CDE": RiskNote(level="high", summary="Corrosion seen.", check=["Underside"])}
+    path = tmp_path / "list.xlsx"
+
+    write_excel(Shortlist([], [], [line]), [], [], path, notes=notes)
+
+    head, row = list(openpyxl.load_workbook(path)["Not graded"].iter_rows(values_only=True))[:2]
+    assert dict(zip(head, row))["Check before bidding"] == "High: Corrosion seen. Check: Underside"

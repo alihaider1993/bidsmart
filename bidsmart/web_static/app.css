@@ -50,6 +50,12 @@ h3 .when { font: 400 14px "Segoe UI", system-ui, sans-serif; margin-left: 10px; 
 .good { background: var(--good-soft); color: var(--good); }
 .warn { background: var(--warn-soft); color: var(--warn); }
 .bad { background: var(--bad-soft); color: var(--bad); }
+.risk { border-left: 3px solid var(--silver); padding-left: 10px; margin: 6px 0 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.risk.medium { border-color: var(--warn); }
+.risk.high { border-color: var(--bad); }
+.risk p, .risk ul { margin: 2px 0; }
+.risk ul { padding-left: 18px; }
+.risk small { display: block; color: var(--muted); font-size: 12px; }
 details { margin: 8px 0 12px; font-size: 14px; }
 summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
 details p { margin: 6px 0; overflow-wrap: anywhere; }
@@ -78,7 +84,7 @@ dl .total { border-top: 2px solid var(--ink); font-weight: 700; padding-top: 4px
 form.settings fieldset { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 14px 18px 18px; margin: 0 0 14px; }
 form.settings legend { font: 700 17px var(--serif); padding: 0 6px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 12px 18px; }
-.fields label input { display: block; width: 100%; }
+.fields label input, .fields label select { display: block; width: 100%; }
 .login { max-width: 340px; }
 .login input { display: block; width: 100%; margin-bottom: 10px; }
 

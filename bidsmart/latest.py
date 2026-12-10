@@ -6,6 +6,7 @@ from pathlib import Path
 
 from bidsmart.cards import card
 from bidsmart.graph import Result
+from bidsmart.money import Settings
 from bidsmart.shortlist import Line, Shortlist
 
 
@@ -15,12 +16,21 @@ class Latest:
     results: list[Result]
     file: str
     blocked: bool
+    # Plain None defaults, so runs saved by an earlier version still load.
+    settings: Settings | None = None  # the ones the bids were worked out with
+    notes: dict | None = None  # Claude's RiskNote by registration
+    claude_problem: str | None = None
 
     def cards(self, rules: dict, today: date) -> tuple[list[dict], list[dict]]:
         """The cards to bid on, and the other cars in titled groups.
 
         Cars whose sale has passed since the run are no longer offered.
         """
+        notes = self.notes or {}
+
+        def show(line: Line) -> dict:
+            return card(line, rules, notes.get(line.result.car.reg), self.settings)
+
         ahead = [line for line in self.shortlist.cars
                  if not (line.result.car.event_date and line.result.car.event_date < today)]
         groups = [
@@ -29,8 +39,8 @@ class Latest:
             ("Could not be checked", [Line(r) for r in self.results if r.status == "unverified"]),
             ("Dropped", [Line(r) for r in self.results if r.status == "dropped"]),
         ]
-        return ([card(line, rules) for line in ahead],
-                [{"title": title, "cars": [card(line, rules) for line in lines]}
+        return ([show(line) for line in ahead],
+                [{"title": title, "cars": [show(line) for line in lines]}
                  for title, lines in groups if lines])
 
 

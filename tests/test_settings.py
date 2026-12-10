@@ -55,6 +55,7 @@ def test_options_start_with_the_usual_filters_and_no_phone_access(tmp_path):
 
     assert (options["min_age"], options["max_miles"], options["email"], options["passcode"]) == (
         6, None, True, None)
+    assert (options["risk_notes"], options["advert_check"]) == (True, "compare")
 
 
 def test_options_are_kept_when_only_the_money_is_saved(tmp_path):

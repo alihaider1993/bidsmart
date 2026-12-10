@@ -9,7 +9,7 @@ import tempfile
 import threading
 import time
 import traceback
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -19,6 +19,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from bidsmart import run
 from bidsmart import settings as store
+from bidsmart.advert_check import check_adverts
+from bidsmart.claude import Claude
 from bidsmart.dvla import DvlaAuthError
 from bidsmart.dvsa import DvsaAuthError
 from bidsmart.filters import Filters
@@ -29,6 +31,7 @@ from bidsmart.money import Settings, default_settings
 from bidsmart.output import write_excel, write_picks
 from bidsmart.picks import PickStore
 from bidsmart.ranking import load_money_rules, rank
+from bidsmart.risk import write_notes
 from bidsmart.shortlist import apply_typed_price
 
 STATIC = Path(__file__).resolve().parent / "web_static"
@@ -40,6 +43,8 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_UPLOAD = 10 * 1024 * 1024
 MAX_FROM_PHONE = 4096
 MAX_TRIES, LOCK_SECONDS = 5, 15 * 60
+ADVERT_CHECKS = ("off", "compare", "use")
+CLAUDE_FAILED = "Claude could not be used, so some notes or advert checks are missing."
 # Only the PC running BidSmart may do these.
 LOCAL_ONLY = {"/api/upload", "/api/settings", "/api/google/connect", "/api/google/disconnect"}
 
@@ -53,7 +58,8 @@ class Refused(Exception):
 class App:
     """Everything the page can ask for."""
 
-    def __init__(self, root: Path, calendar):
+    def __init__(self, root: Path, calendar, make_claude=None):
+        self.make_claude = make_claude or (lambda: Claude(root / "cache"))
         self.rules = load_money_rules()
         output = root / "output"
         self.settings_path = output / "settings.json"
@@ -85,6 +91,7 @@ class App:
                 "local": local, "job": dict(self.job), "cars": cars, "others": others,
                 "file": self.latest.file if self.latest else None,
                 "blocked": bool(self.latest and self.latest.blocked),
+                "claude_problem": self.latest.claude_problem if self.latest else None,
                 "lower": self.rules["shortlist_defaults"]["lower_section_below"],
                 "picks": self.picks.all(),
                 "calendar": {"available": self.calendar.available(),
@@ -96,7 +103,8 @@ class App:
                 values["discount"] = round(values["discount"] * 100, 2)
                 data["settings"] = {
                     **values, **{k: options[k] for k in
-                                 ("min_age", "max_age", "max_miles", "include", "exclude", "email")},
+                                 ("min_age", "max_age", "max_miles", "include", "exclude", "email",
+                                  "risk_notes", "advert_check")},
                     "phone_on": options["passcode"] is not None,
                     "phone_address": lan_address()}
             return data
@@ -142,8 +150,21 @@ class App:
             path.write_bytes(content)
             results = run.check_export(path, filters, date.today(), on_progress=checked)
         ranked = rank(results, date.today(), defaults["older_group_age"])
-        shortlist, blocked = run.price_cars(ranked, self.settings(), self.rules, searching)
-        self._keep(Latest(shortlist, results, name, blocked))
+        claude = None
+        if options["risk_notes"] or options["advert_check"] != "off":
+            claude = self.make_claude()
+        check = None
+        if options["advert_check"] != "off":
+            check = lambda car, adverts: _guarded(claude, None, check_adverts, car, adverts, claude)
+        settings = self.settings()
+        shortlist, blocked = run.price_cars(
+            ranked, settings, self.rules, searching, check, options["advert_check"] == "use")
+        notes = {}
+        if options["risk_notes"]:
+            self.job["message"] = f"Claude is writing notes on {len(shortlist.cars)} cars"
+            notes = _guarded(claude, {}, write_notes, shortlist.cars, claude)
+        self._keep(Latest(shortlist, results, name, blocked, settings, notes,
+                          claude.problem if claude else None))
 
     def _keep(self, latest: Latest) -> None:
         with self._lock:
@@ -177,7 +198,17 @@ class App:
             raise Refused("That car cannot be given a price.") from None
         if updated is shortlist:
             raise Refused("No max bid is possible: this car has no VAT type.")
-        self._keep(Latest(updated, self.latest.results, self.latest.file, self.latest.blocked))
+        self._keep(replace(self.latest, shortlist=updated, notes=self._with_note(updated, reg)))
+
+    def _with_note(self, shortlist, reg: str) -> dict:
+        """The notes, with one for a car that a typed price has just put on the list."""
+        notes = self.latest.notes or {}
+        new = [line for line in shortlist.cars if line.result.car.reg == reg and reg not in notes]
+        if not new or not store.load_options(self.settings_path)["risk_notes"]:
+            return notes
+        run.missing_keys()  # loads .env, for the Claude key
+        claude = self.make_claude()
+        return {**notes, **_guarded(claude, {}, write_notes, new, claude)}
 
     def save_form(self, form: dict) -> None:
         def whole(key: str, blank: bool = False) -> int | None:
@@ -197,13 +228,18 @@ class App:
         passcode = str(form.get("passcode") or "")
         if passcode and len(passcode) < 6:
             raise Refused("The phone passcode needs at least 6 characters.")
+        advert_check = form.get("advert_check")
+        if advert_check not in (None, *ADVERT_CHECKS):
+            raise Refused("Choose what to do with the advert check.")
         settings = Settings(whole("transport"), whole("preparation"), discount / 100,
                             whole("max_bid_limit"), postcode, whole("min_bid"))
         options = store.load_options(self.settings_path)
         options.update(
             min_age=whole("min_age", blank=True), max_age=whole("max_age", blank=True),
             max_miles=whole("max_miles", blank=True), include=str(form.get("include") or ""),
-            exclude=str(form.get("exclude") or ""), email=bool(form.get("email")))
+            exclude=str(form.get("exclude") or ""), email=bool(form.get("email")),
+            risk_notes=bool(form.get("risk_notes", options["risk_notes"])),
+            advert_check=advert_check or options["advert_check"])
         if passcode:
             options["passcode"] = _hashed(passcode, secrets.token_hex(16))
         if form.get("phone_off"):
@@ -239,10 +275,20 @@ class App:
         results = self.latest.results
         return _workbook(lambda path: write_excel(
             self.latest.shortlist, [r for r in results if r.status == "unverified"],
-            [r for r in results if r.status == "dropped"], path))
+            [r for r in results if r.status == "dropped"], path, notes=self.latest.notes))
 
     def picks_excel(self) -> bytes:
         return _workbook(lambda path: write_picks(self.picks.all(), path))
+
+
+def _guarded(claude, missing, work, *args):
+    """Claude's part must never stop a run: on any failure, go on without it."""
+    try:
+        return work(*args)
+    except Exception:  # the details stay in the window
+        traceback.print_exc()
+        claude.problem = claude.problem or CLAUDE_FAILED
+        return missing
 
 
 def _makes(text: str) -> tuple[str, ...]:

@@ -3,6 +3,7 @@ import importlib
 import pytest
 
 DEPENDENCIES = [
+    "anthropic",
     "dotenv",
     "httpx",
     "langgraph.graph",

@@ -18,9 +18,12 @@ def save_settings(path: Path, settings: Settings, options: dict | None = None) -
 
 
 def load_options(path: Path) -> dict:
-    """Which cars to look at, email reminders, and the phone passcode (None: no phone access)."""
+    """Which cars to look at, email reminders, the phone passcode (None: no phone access)
+    and what Claude does: write risk notes, and check adverts (off, compare or use).
+    """
     options = {"min_age": load_money_rules()["shortlist_defaults"]["min_age"], "max_age": None,
-               "max_miles": None, "include": "", "exclude": "", "email": True, "passcode": None}
+               "max_miles": None, "include": "", "exclude": "", "email": True, "passcode": None,
+               "risk_notes": True, "advert_check": "compare"}
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))["options"]
         options.update({key: value for key, value in saved.items() if key in options})

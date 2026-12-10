@@ -11,13 +11,25 @@ from bidsmart import run, web
 from bidsmart.autotrader import Price
 from bidsmart.graph import Result
 from bidsmart.loader import NotAManheimExport
+from bidsmart.risk import RiskNote
 from bidsmart.shortlist import build_shortlist
 from bidsmart.web import App, make_server
-from tests.factories import make_car
+from tests.factories import make_car, make_mot
 from tests.test_picks import FakeCalendar
 
 SALE = date.today() + timedelta(days=4)
 HEADERS = {"X-BidSmart": "1"}
+
+
+asked = []  # how pricing was asked to use Claude
+
+
+class FakeClaude:
+    config = {"at_once": 2}
+    problem = None
+
+    def ask(self, system, user, answer):
+        return RiskNote(level="medium", summary="Brake pipes noted in 2025.", check=["Brake pipes"])
 
 
 class Calendar(FakeCalendar):
@@ -36,14 +48,16 @@ class Calendar(FakeCalendar):
 
 def fake_run(monkeypatch):
     def result(reg, status="scored", **car):
-        return Result(make_car(reg=reg, vat="Margin", event_date=SALE, **car), status, 100)
+        mot = (make_mot(date(2025, 3, 4), miles=50_000, advisories=("Brake pipe corroded",)),)
+        return Result(make_car(reg=reg, vat="Margin", event_date=SALE, **car), status, 100, mot=mot)
 
     results = [result("GOOD"), result("NOPRICE"), result("BLANK", "ungraded", grade=None),
                Result(make_car(reg="GONE"), "dropped", reasons=["Write-off marker"])]
     found = Price(ok=True, low=4400, median=4500, high=4600, matches=5)
     missing = Price(ok=False, error="No similar cars")
 
-    def price_cars(ranked, settings, rules, on_search=None):
+    def price_cars(ranked, settings, rules, on_search=None, check=None, use_check=False):
+        asked.append((check is not None, use_check))
         price = lambda car: found if car.reg == "GOOD" else missing
         return build_shortlist(ranked, price, price, settings, rules), False
 
@@ -55,7 +69,7 @@ def fake_run(monkeypatch):
 @pytest.fixture
 def site(tmp_path, monkeypatch):
     fake_run(monkeypatch)
-    app = App(tmp_path, Calendar(connected=False))
+    app = App(tmp_path, Calendar(connected=False), make_claude=FakeClaude)
     server = make_server(app, "127.0.0.1", 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with httpx.Client(base_url=f"http://127.0.0.1:{server.server_address[1]}") as client:
@@ -279,3 +293,50 @@ def test_a_refusal_still_arrives_when_much_was_sent(site):
     assert site.post("/api/clear", content=unread).status_code == 403
     phone(site, passcode="482913")
     assert site.post("/api/login", content=unread, headers=HEADERS).status_code == 413
+
+
+def test_upload_adds_risk_notes_and_compares_adverts_by_default(site):
+    asked.clear()
+
+    upload(site)
+
+    car = state(site)["cars"][0]
+    assert car["risk"]["check"] == ["Brake pipes"]
+    assert asked == [(True, False)]
+    assert (state(site)["settings"]["risk_notes"], state(site)["settings"]["advert_check"]) == (True, "compare")
+
+
+def test_claude_can_be_switched_off(site):
+    values = state(site)["settings"]
+    assert post(site, "/api/settings", {**values, "risk_notes": False, "advert_check": "off"}).status_code == 200
+    asked.clear()
+
+    upload(site)
+
+    assert state(site)["cars"][0]["risk"] is None
+    assert asked == [(False, False)]
+    assert post(site, "/api/settings", {**values, "advert_check": "always"}).status_code == 400
+
+
+def test_the_note_is_kept_when_a_price_is_typed(site):
+    upload(site)
+
+    post(site, "/api/price", {"reg": "NOPRICE", "price": 4000})
+
+    assert all(car["risk"] for car in state(site)["cars"])
+
+
+def test_a_claude_problem_is_shown_and_the_cars_still_come(site):
+    class Broken(FakeClaude):
+        problem = "Claude refused the API key or model (HTTP 401), so it was not used."
+
+        def ask(self, system, user, answer):
+            raise RuntimeError("unexpected")
+
+    site.app.make_claude = Broken
+
+    upload(site)
+
+    now = state(site)
+    assert regs(now["cars"]) == ["GOOD"] and now["job"]["error"] is None
+    assert "401" in now["claude_problem"]

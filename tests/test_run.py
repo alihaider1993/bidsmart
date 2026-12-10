@@ -16,7 +16,7 @@ def test_browser_work_stays_on_one_other_thread_and_progress_on_ours(monkeypatch
     class FakeSession:
         blocked = False
 
-        def __init__(self, cache_dir, postcode):
+        def __init__(self, cache_dir, postcode, check=None, use_check=False):
             pass
 
         def price(self, car, fresh=False):

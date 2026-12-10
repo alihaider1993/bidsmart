@@ -3,10 +3,11 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 342 tests pass.
+- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 380 tests pass.
 - Next: the owner makes the Google connection (`credentials.json`) and the calendar is tested against a real account; a live run from the new screen; then install on the owner's PC and ZAK Motors' PC (`python make_package.py` makes `output\BidSmart-install.zip`).
 - Start the page: `.venv\Scripts\python.exe app.py`.
-- 2026-12-10: the owner removed repair costs from the tool altogether. It does not use Claude or an Anthropic key.
+- 2026-12-10: the owner removed repair costs from the tool altogether.
+- 2026-12-10: Claude Haiku added for MOT risk notes and the advert version check (`docs/superpowers/plans/2026-12-10-claude-risk-notes-and-advert-check.md`). Not yet tried against the real API. Before that trial: check DVSA's terms allow MOT history to be sent to Anthropic.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 

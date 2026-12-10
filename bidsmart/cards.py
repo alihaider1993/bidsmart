@@ -1,11 +1,13 @@
 """A car as the data one card on the page shows."""
 from bidsmart.dvsa import mot_expiry
-from bidsmart.money import MARGIN_MARKERS, VAT_RATE
+from bidsmart.money import MARGIN_MARKERS, VAT_MARKERS, VAT_RATE, Settings, max_bid as work_out
 from bidsmart.motfails import advisory_summary, fail_summary
+from bidsmart.risk import RiskNote
 from bidsmart.shortlist import Line
 
 
-def card(line: Line, rules: dict) -> dict:
+def card(line: Line, rules: dict, risk: RiskNote | None = None,
+         settings: Settings | None = None) -> dict:
     """Plain values only, so it can be saved and sent to the page."""
     result, car, bid = line.result, line.result.car, line.bid
     max_bid = bid.max_bid if bid else None
@@ -19,7 +21,11 @@ def card(line: Line, rules: dict) -> dict:
         "sale": car.event_date.isoformat() if car.event_date else None,
         "mot_expiry": f"{expiry:%d/%m/%Y}" if expiry else None,
         "fails": fail_summary(result.mot), "advisories": advisory_summary(result.mot),
-        "score": result.score, "chips": _chips(line),
+        "score": result.score, "chips": _chips(line) + _claude_chip(line, rules, settings),
+        "risk": risk.model_dump() if risk else None,
+        "removed": [[advert.title, advert.price, why] for advert, why in
+                    (line.price.removed if line.price else ())],
+        "removed_used": bool(line.price and line.price.used_check),
         "sell": bid.selling if bid else None, "max_bid": max_bid,
         "cheaper": bool(bid) and bid.selling < rules["shortlist_defaults"]["lower_section_below"],
         "sum": _sum(line) if max_bid else [],
@@ -46,6 +52,19 @@ def _chips(line: Line) -> list[list[str]]:
     chips += [[reason.rsplit(" (", 1)[0], "warn"] for reason in result.reasons
               if reason.startswith(("MOT due", "MOT expired"))]
     return chips + [[flag, "warn"] for flag in flags]
+
+
+def _claude_chip(line: Line, rules: dict, settings: Settings | None) -> list[list[str]]:
+    """When the advert check changes the price, the bid the other way round."""
+    price, vat = line.price, line.result.car.vat
+    if (settings is None or vat not in VAT_MARKERS or price is None
+            or price.checked_median in (None, price.rules_median)):
+        return []
+    other = price.rules_median if price.used_check else price.checked_median
+    bid = work_out(other, vat, settings, rules).max_bid
+    amount = f"£{bid:,}" if bid else "nothing"
+    label = "Checked by Claude, rules alone: " if price.used_check else "Claude would bid "
+    return [[label + amount, "warn"]]
 
 
 def _sum(line: Line) -> list[list]:

@@ -53,13 +53,15 @@ def price_cars(
     settings: Settings,
     rules: dict,
     on_search: Callable[[int, Car], None] | None = None,
+    check: Callable | None = None,
+    use_check: bool = False,
 ) -> tuple[Shortlist, bool]:
     """The shortlist and the other lists, and whether AutoTrader blocked us.
 
     The browser runs on its own thread, away from the page's event loop.
     on_search is called on the caller's thread.
     """
-    session = PriceSession(CACHE, settings.postcode)
+    session = PriceSession(CACHE, settings.postcode, check=check, use_check=use_check)
     searches = 0
     with ThreadPoolExecutor(max_workers=1) as browser_thread:
 

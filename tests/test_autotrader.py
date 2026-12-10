@@ -282,3 +282,55 @@ def test_fresh_search_still_stops_after_a_block(tmp_path):
 
     assert search.price(CORSA, fresh=True).ok is False
     assert len(fetch.urls) == 1
+
+
+# --- Claude's check of the adverts ---
+
+def drops(*titles):
+    """A check that says adverts with these titles are for another version."""
+    return lambda car, adverts: [(a, "other version") for a in adverts if a.title in titles]
+
+
+MIXED = [block(title="1.2 SE Euro 6 5dr", price="£7,000")] * 3 + [
+    block(title="1.2 SRi Euro 6 5dr", price="£9,000")] * 3
+
+
+def test_subtitle_is_read_from_the_advert():
+    assert parse_adverts([block()])[0].subtitle == "SH + CARPLAY"
+
+
+def test_comparing_keeps_the_price_and_records_what_the_check_would_give():
+    price = summarise(parse_adverts(MIXED), CORSA, check=drops("1.2 SRi Euro 6 5dr"))
+
+    assert (price.median, price.rules_median, price.checked_median) == (7000, 7000, 7000)
+    price = summarise(parse_adverts(MIXED), CORSA, check=drops("1.2 SE Euro 6 5dr"))
+    assert (price.median, price.checked_median) == (7000, 9000)
+    assert {(a.title, why) for a, why in price.removed} == {("1.2 SE Euro 6 5dr", "other version")}
+
+
+def test_using_the_check_prices_from_the_adverts_that_remain():
+    price = summarise(parse_adverts(MIXED), CORSA, check=drops("1.2 SE Euro 6 5dr"), use=True)
+
+    assert (price.median, price.rules_median, price.matches, price.low_confidence) == (
+        9000, 7000, 3, True)
+
+
+def test_removing_every_advert_keeps_the_rule_price():
+    both = drops("1.2 SE Euro 6 5dr", "1.2 SRi Euro 6 5dr")
+
+    price = summarise(parse_adverts(MIXED), CORSA, check=both, use=True)
+
+    assert (price.median, price.checked_median, price.removed) == (7000, None, ())
+
+
+def test_a_check_with_no_answer_leaves_the_price_alone():
+    price = summarise(parse_adverts(MIXED), CORSA, check=lambda car, adverts: None, use=True)
+
+    assert (price.median, price.checked_median, price.rules_median) == (7000, None, None)
+
+
+def test_the_session_passes_the_check_on(tmp_path):
+    seen = PriceSession(tmp_path, "SN1 2PE", fetch=lambda url: MIXED, wait=lambda: None,
+                        check=drops("1.2 SE Euro 6 5dr"), use_check=True)
+
+    assert seen.price(CORSA).median == 9000

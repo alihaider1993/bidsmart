@@ -35,10 +35,12 @@ def event_body(card: dict, sale_time: str, email: bool) -> dict:
     summary = f"Bid on {card['reg']}: stop at £{card['max_bid']:,}"
     miles = f"{card['miles']:,} miles" if card["miles"] is not None else "miles unknown"
     where = ", ".join(part for part in (f"Lot {card['lot']}" if card["lot"] else None, card["place"]) if part)
+    checks = (card.get("risk") or {}).get("check")
     lines = [f"{card['name']}, {card['year']}, {miles}",
              f"Grade {card['grade']}" if card["grade"] else "Not graded: look at it first",
              where,
              f"MOT expires {card['mot_expiry']}" if card["mot_expiry"] else None,
+             f"Check: {'; '.join(checks)}" if checks else None,
              "The price to stop at is an estimate. Check the car before bidding."]
     return {
         "summary": summary if sale_time else f"{summary} (time not set)",

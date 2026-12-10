@@ -2,12 +2,13 @@ from datetime import date
 
 import pytest
 
-from bidsmart.autotrader import Price
+from bidsmart.autotrader import Advert, Price
 from bidsmart.cards import card
 from bidsmart.dvsa import MotTest
 from bidsmart.graph import Result
 from bidsmart.money import default_settings, max_bid
 from bidsmart.ranking import load_money_rules
+from bidsmart.risk import RiskNote
 from bidsmart.shortlist import Line
 from tests.factories import make_car
 
@@ -67,3 +68,44 @@ def test_car_without_a_bid_has_its_reason_and_no_sum():
 
     assert (data["max_bid"], data["sell"], data["sum"]) == (None, None, [])
     assert (data["note"], data["sale"], data["lot"]) == ("Write-off marker: Yes CAT S", None, None)
+
+
+def checked(median=4500, checked_median=5200, used=False):
+    removed = ((Advert("Ford Kuga", "2.0 Zetec", 3900, 2018, 50_000, False), "2.0 engine"),)
+    price = Price(ok=True, median=checked_median if used else median, matches=5, removed=removed,
+                  rules_median=median, checked_median=checked_median, used_check=used)
+    return priced(median=checked_median if used else median, price=price)
+
+
+def test_risk_note_goes_on_the_card():
+    note = RiskNote(level="high", summary="Corrosion in 2024 and 2025.", check=["Underside"])
+
+    data = card(priced(), RULES, risk=note)
+
+    assert data["risk"] == {"level": "high", "summary": "Corrosion in 2024 and 2025.", "check": ["Underside"]}
+    assert card(priced(), RULES)["risk"] is None
+
+
+def test_comparing_shows_what_claude_would_bid():
+    line = checked()
+    other = max_bid(5200, "Margin", SETTINGS, RULES).max_bid
+
+    data = card(line, RULES, settings=SETTINGS)
+
+    assert data["max_bid"] == line.bid.max_bid
+    assert f"Claude would bid £{other:,}" in chips(data)
+    assert data["removed"] == [["2.0 Zetec", 3900, "2.0 engine"]]
+
+
+def test_when_the_check_is_used_the_card_shows_the_rule_bid():
+    was = max_bid(4500, "Margin", SETTINGS, RULES).max_bid
+
+    data = card(checked(used=True), RULES, settings=SETTINGS)
+
+    assert f"Checked by Claude, rules alone: £{was:,}" in chips(data)
+
+
+def test_no_chip_when_the_check_changes_nothing():
+    data = card(checked(checked_median=4500), RULES, settings=SETTINGS)
+
+    assert not [text for text in chips(data) if "Claude" in text]

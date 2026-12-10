@@ -19,6 +19,12 @@
 
 Your costs, postcode and limits are under **Settings**. Changes apply to the next file you upload.
 
+## Claude (AI)
+
+If your supplier has set it up, each shortlisted car says **Check before bidding**: a short note written by Claude from the MOT history. It can be wrong, so read the history too.
+
+Claude also checks that the AutoTrader adverts are the same version of the car. At first it only compares: your bid does not change, and a car says **Claude would bid** if it disagrees. Open the car to see which adverts and why. To switch either off, or to bid from the checked adverts, go to **Settings**.
+
 ## Google Calendar reminders (once)
 
 1. Open **Settings** and press **Connect Google Calendar**.
@@ -53,6 +59,7 @@ The phone works only on the office Wi-Fi, while BidSmart is running on the compu
 
 ## For the supplier
 
-- `.env` needs only the six entries listed in `.env.example`. Remove any other keys before copying it.
+- `.env` needs only the entries listed in `.env.example`: six for DVLA and DVSA, and `ANTHROPIC_API_KEY` if Claude is to be used. Remove any other keys before copying it.
+- Give the customer's PC its own Anthropic key with a monthly spend limit.
 - `credentials.json` is the Google "Desktop app" OAuth client. It is not in the install zip; copy it by hand.
 - The DVSA API key is revoked after 90 days without use. The DVSA client secret expires every 2 years.
