@@ -139,7 +139,8 @@ def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -
 
     due_rule = rules["mot_due"]
     if car.mot_expiry and (car.mot_expiry - today).days <= due_rule["days"]:
-        found.append((due_rule["points"], f"MOT due {car.mot_expiry:%d/%m/%Y}"))
+        state = "expired" if car.mot_expiry < today else "due"
+        found.append((due_rule["points"], f"MOT {state} {car.mot_expiry:%d/%m/%Y}"))
     return found
 
 

@@ -5,11 +5,11 @@ Shortlists cars from a Manheim UK Excel export for bidding. Input: Manheim searc
 Full plan: see PLAN.md. Build one step at a time; do not start the next step until the current step's check passes.
 
 ## Stack
-- Python 3.12, LangGraph (orchestrator), langchain-anthropic (Claude Sonnet 5.5, model id `claude-sonnet-5-5`, reviewer node only)
+- Python 3.12, LangGraph (orchestrator). No LLM in the tool: repairs are a fixed amount by grade.
 - openpyxl/pandas for Excel, httpx for APIs, Playwright for AutoTrader, Streamlit for the customer's page, pytest for tests
 
 ## Rules
-- Secrets live in `.env` only (ANTHROPIC_API_KEY, DVLA_API_KEY, DVSA_CLIENT_ID, DVSA_CLIENT_SECRET, DVSA_API_KEY, DVSA_TOKEN_URL, DVSA_SCOPE). Never print or commit them. `.env` is in `.gitignore`.
+- Secrets live in `.env` only (DVLA_API_KEY, DVSA_CLIENT_ID, DVSA_CLIENT_SECRET, DVSA_API_KEY, DVSA_TOKEN_URL, DVSA_SCOPE). Never print or commit them. `.env` is in `.gitignore`.
 - Every node is a plain function with its own test in `tests/`. Write the test, run it, show the result.
 - Scoring points and thresholds live in `config/scoring.yaml`, never hard-coded.
 - AutoTrader: only search shortlisted cars, 1-2 at a time, a few seconds apart. If blocked or shown a CAPTCHA, stop and mark "price missing". Never try to get around a block.

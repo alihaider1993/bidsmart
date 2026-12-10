@@ -223,6 +223,13 @@ def test_mot_due_soon(days, score):
     assert assess(make_car(mot_expiry=TODAY + timedelta(days=days))).score == score
 
 
+@pytest.mark.parametrize("days, wording", [(-1, "MOT expired"), (0, "MOT due"), (10, "MOT due")])
+def test_expired_mot_is_not_described_as_due(days, wording):
+    (reason,) = assess(make_car(mot_expiry=TODAY + timedelta(days=days))).reasons
+
+    assert reason.startswith(wording)
+
+
 def test_points_add_up_with_a_reason_each():
     result = assess(make_car(grade=5, keepers=4, services=None))
 

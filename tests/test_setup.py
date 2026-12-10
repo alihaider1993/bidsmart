@@ -5,7 +5,6 @@ import pytest
 DEPENDENCIES = [
     "dotenv",
     "httpx",
-    "langchain_anthropic",
     "langgraph.graph",
     "openpyxl",
     "pandas",

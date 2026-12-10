@@ -1,0 +1,17 @@
+# Money values used to work out a max bid. Pounds.
+
+# Allowance for repairs, by Manheim vehicle grade.
+repairs_by_grade:
+  1: 0
+  2: 100
+  3: 250
+  4: 500
+  5: 900
+
+# Starting settings for this customer, who mostly buys cars worth under £5,000
+# and some under £10,000. Ages are in years.
+shortlist_defaults:
+  min_age: 6                # newer cars are not searched
+  older_group_age: 10       # this age and over takes turns with the rest
+  max_selling_price: 10000  # dearer cars are left out once priced
+  lower_section_below: 5000 # shortlist section shown first

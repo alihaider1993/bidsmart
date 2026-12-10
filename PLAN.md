@@ -4,7 +4,8 @@ Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with th
 
 ## Where we are (end of 2026-12-09)
 - Steps 1-7 done and pushed; 102 tests pass. First 100 cars of the 500-car export: 92 scored, 7 dropped, 1 filtered.
-- Next: write the task plan for steps 8-13, then build step 8 (reviewer).
+- Next: step 8 onwards, per `docs/superpowers/plans/2026-12-10-bidsmart-pricing-and-app.md`.
+- 2026-12-10: repairs are a fixed amount by grade. The tool no longer uses Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx" --limit 100`; tests: `.venv\Scripts\python.exe -m pytest -q`.
 
@@ -25,20 +26,20 @@ A paying customer, a VAT-registered car buyer, takes a Manheim UK search export 
 | Hosted website | Any device; hosting, logins, and AutoTrader more likely to block a server |
 
 ## Constraints
-- Python 3.12, LangGraph, Claude Sonnet 5.5 (reviewer only), Playwright, Streamlit, pytest.
+- Python 3.12, LangGraph, Playwright, Streamlit, pytest.
 - AutoTrader is the only price source and is scraped. Search 1-2 at a time, a few seconds apart. On a block or CAPTCHA, stop and mark "price missing". Never work around a block.
-- DVLA and DVSA keys are available. The owner's API keys are used and sit in `.env` on the customer's PC. Use a separate Anthropic key with a spend limit, so it can be revoked on its own **(builder's call)**.
+- DVLA and DVSA keys are available. The owner's API keys are used and sit in `.env` on the customer's PC.
 
 ## Flow
 1. Customer uploads the export and sets filters and money values.
 2. Filter by age, mileage and make. Hide sales dated before today; mark today's "check sale time". Keep cars with no event date **(builder's call)**.
 3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days). DVLA allows only 2 requests a second on a new key, so its calls are paced: about 4 minutes for 500 uncached cars.
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
-5. Reviewer reads MOT advisories and grade, estimates repairs, ranks about 30 candidates.
-6. AutoTrader search for the candidates.
-7. Apply budget, calculate max bids, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**.
+5. Take a repair amount from the grade and rank the scored cars, older and newer taking turns.
+6. AutoTrader search in rank order.
+7. Apply the selling price limit, calculate max bids, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**.
 
-If the budget or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
+If the price limit or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
 
 ## Excel export
 - Row 1 is a notice; headers are rows 2-3 ("Number Of" over "Keys").
@@ -67,7 +68,13 @@ Convert units before comparing mileages, and show the readings behind any drop.
 Cars under 3 years old (from Reg Date) are MOT exempt: no points off for missing MOT history.
 
 ## Filters
-Customer sets: minimum age/maximum age, maximum mileage, makes to include or exclude, budget per car. Budget excludes cars whose max bid is above it **(builder's call)**.
+Customer sets: minimum age/maximum age, maximum mileage, makes to include or exclude, and the highest selling price.
+
+Defaults for this customer, who mostly buys cars worth under £5,000 and some under £10,000 (all editable):
+- Skip cars under 6 years old **(builder's call: age)**.
+- Leave out cars with a selling price over £10,000.
+- Price 10-years-and-older and 6-10-year cars in turn, older first.
+- Show the shortlist in two sections, under £5,000 first.
 
 ## AutoTrader price
 - Comparable cars: same make, model, fuel and gearbox, year ±1, mileage ±10,000 **(builder's call)**.
@@ -92,9 +99,9 @@ Customer sets: minimum age/maximum age, maximum mileage, makes to include or exc
 | Transport | £200 flat per car |
 | Preparation | £300 per car |
 | Asking-price discount | 5% |
-| Repairs | Reviewer's estimate, labelled "rough guess" |
+| Repairs | By grade: 1 £0, 2 £100, 3 £250, 4 £500, 5 £900 **(builder's call: amounts, the customer should confirm)** |
 
-All values are editable on the page and saved between runs.
+All values are editable on the page and saved between runs. The AutoTrader search postcode defaults to SN1 2PE.
 
 **Max bid** for a VAT-registered buyer **(builder's call: the customer's accountant must confirm before handover)**:
 
@@ -115,7 +122,7 @@ Build one at a time; do not start the next until the check passes.
 | 5 | DVSA client | Same reg matches GOV.UK "Check MOT history" |
 | 6 | Filters and scorer | Fake cars: mileage drop and write-off are dropped; colour mismatch flagged; missing grade unverified; under-3 with no MOT not penalised |
 | 7 | LangGraph graph, no AI | 10 then 100 cars: every car filtered, dropped, unverified or scored, none missing |
-| 8 | Reviewer | 5 cars: reasons and repair estimates make sense; check cost in Console |
+| 8 | Repair amounts and ranking | Ranked list from a real export looks sensible |
 | 9 | AutoTrader agent | 3 cars match a manual search; stops cleanly if blocked |
 | 10 | Max bids and output | Hand calculation matches for one Margin and one Commercial car |
 | 11 | Streamlit page | Upload to download works, including typing in a missing price |
@@ -123,9 +130,10 @@ Build one at a time; do not start the next until the check passes.
 | 13 | One-click installer | Installs and runs on a PC without Python |
 
 ## Layout
-bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, reviewer.py, autotrader.py, money.py, output.py, graph.py), app.py, config/, tests/, data/, cache/, output/
+bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, ranking.py, autotrader.py, money.py, output.py, graph.py), app.py, config/, tests/, data/, cache/, output/
 
 ## Before handover
+- Customer confirms the repair amount for each grade.
 - DVSA revokes an API key unused for 90 days, and the client secret expires every 2 years. The handover notes must say so.
 - Test the installer on a PC with Windows Smart App Control on. It blocks some unsigned Python files (it blocked pandas 3.1.2 during setup).
 - Accountant confirms the VAT formulas.
