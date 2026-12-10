@@ -3,25 +3,20 @@ from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.styles import Font
+from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from bidsmart.graph import Result
+from bidsmart.motfails import fail_summary
 from bidsmart.ranking import load_money_rules
 from bidsmart.shortlist import Line, Shortlist
 
 CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Year", "Miles"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
-    "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Max bid", "Selling price", "MOT fails", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
     "Repairs (by grade)", "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
-MOT_HEADINGS = ["Reg", "Make", "Model", "List", "Year", "Test date", "Result", "Mileage",
-                "Fault type", "Fault"]
-FAULT_TYPES = {
-    "DANGEROUS": "Dangerous (fail)", "MAJOR": "Major (fail)", "FAIL": "Fail",
-    "PRS": "Fixed at the test", "MINOR": "Minor", "ADVISORY": "Advisory",
-    "USER ENTERED": "Tester's note"}
 MONEY_HEADINGS = {
     "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Profit", "Buyer fee", "Repairs (by grade)", "Transport", "Preparation"}
@@ -43,46 +38,20 @@ def write_excel(
     _shortlist_sheet(book.active, shortlist.cars)
     _bid_sheet(book.create_sheet("Not graded"), shortlist.not_graded)
     _table(book.create_sheet("Not shortlisted"),
-           CAR_HEADINGS + ["Why", "Selling price"],
-           [_car(line.result) + [line.note, line.bid.selling if line.bid else None]
+           CAR_HEADINGS + ["Why", "Selling price", "MOT fails"],
+           [_car(line.result) + [line.note, line.bid.selling if line.bid else None,
+                                 fail_summary(line.result.mot)]
             for line in shortlist.left_out])
     for title, results in (("Unverified", unverified), ("Dropped", dropped)):
-        _table(book.create_sheet(title), CAR_HEADINGS + ["Why"],
-               [_car(result) + ["; ".join(result.reasons)] for result in results])
-    _mot_sheet(book.create_sheet("MOT faults"), [
-        ("Shortlist", [line.result for line in shortlist.cars]),
-        ("Not graded", [line.result for line in shortlist.not_graded]),
-        ("Not shortlisted", [line.result for line in shortlist.left_out]),
-        ("Unverified", unverified),
-        ("Dropped", dropped)])
+        _table(book.create_sheet(title), CAR_HEADINGS + ["Why", "MOT fails"],
+               [_car(result) + ["; ".join(result.reasons), fail_summary(result.mot)]
+                for result in results])
     notes = book.create_sheet("Notes")
     for text in NOTES:
         notes.append([text])
     notes.column_dimensions["A"].width = 95
     path.parent.mkdir(parents=True, exist_ok=True)
     book.save(path)
-
-
-def _mot_sheet(sheet, lists: list[tuple[str, list[Result]]]) -> None:
-    """Every MOT fault of every car in the file: one row each, newest test first."""
-    _table(sheet, MOT_HEADINGS, [])
-    for name, results in lists:
-        for result in results:
-            car = result.car
-            for row in _fault_rows(result):
-                _append(sheet, [car.reg, car.make, car.model, name, *row])
-    sheet.column_dimensions[get_column_letter(len(MOT_HEADINGS))].width = 90
-    sheet.auto_filter.ref = sheet.dimensions
-
-
-def _fault_rows(result: Result) -> list[list]:
-    """Year, date, result, mileage, type and text for each fault."""
-    rows = [
-        [test.date.year, f"{test.date:%d/%m/%Y}", "Pass" if test.passed else "Fail", test.miles,
-         FAULT_TYPES.get(kind, kind.title()), text]
-        for test in reversed(result.mot) for kind, text in test.defects]
-    nothing = "No faults recorded" if result.mot else "No MOT history found"
-    return rows or [[None, None, None, None, None, nothing]]
 
 
 def _shortlist_sheet(sheet, lines: list[Line]) -> None:
@@ -121,7 +90,7 @@ def _shortlist_row(line: Line) -> list:
     if priced:
         confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return _car(result) + [
-        bid.max_bid if bid else None, bid.selling if bid else None,
+        bid.max_bid if bid else None, bid.selling if bid else None, fail_summary(result.mot),
         price.low if priced else None, price.median if priced else None,
         price.high if priced else None, price.matches if priced else None,
         confidence, line.note, result.score, car.grade or "Not graded", car.vat,
@@ -142,7 +111,7 @@ def _table(sheet, headings: list[str], rows: list[list]) -> None:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "B2"
     for number, heading in enumerate(headings, start=1):
-        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check", "Fault")
+        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check", "MOT fails")
         sheet.column_dimensions[get_column_letter(number)].width = 40 if wide else 14
     for row in rows:
         _append(sheet, row)
@@ -154,3 +123,5 @@ def _append(sheet, values: list) -> None:
     for cell in sheet[sheet.max_row]:
         if isinstance(cell.value, str):
             cell.data_type = "s"
+            if "\n" in cell.value:
+                cell.alignment = Alignment(wrap_text=True, vertical="top")

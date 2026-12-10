@@ -33,7 +33,7 @@ def rows(sheet):
 def test_has_the_expected_sheets(tmp_path):
     book = write(tmp_path)
 
-    assert book.sheetnames == ["Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped", "MOT faults", "Notes"]
+    assert book.sheetnames == ["Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped", "Notes"]
 
 
 def test_shortlist_has_two_sections_and_the_bid(tmp_path):
@@ -111,39 +111,25 @@ def test_unpriced_ungraded_car_has_a_blank_selling_price_and_a_note(tmp_path):
     assert row["Note"] == "Price missing: none"
 
 
-def mot(year, *defects, passed=False):
-    return MotTest(date(year, 3, 4), passed, 50_000, (), defects=defects)
-
-
-def faults(tmp_path, **lists):
-    sheet = rows(write(tmp_path, **lists)["MOT faults"])
-    return [dict(zip(sheet[0], row)) for row in sheet[1:]]
-
-
-def test_mot_faults_are_listed_newest_first_with_their_year(tmp_path):
+def test_every_car_list_has_a_column_of_mot_fails(tmp_path):
+    history = (MotTest(date(2025, 3, 4), False, 50_000, (),
+                       defects=(("MAJOR", "Nearside Headlamp aim too high (4.1.2 (a))"),)),)
     car = line("A")
-    history = (mot(2023, ("ADVISORY", "Tyre worn"), passed=True), mot(2024, passed=True),
-               mot(2025, ("DANGEROUS", "Brake pipe leaking"), ("PRS", "Lamp not working")))
     car = replace(car, result=replace(car.result, mot=history))
+    unpriced = Line(Result(make_car(reg="U", grade=None), "ungraded", 100, mot=history), repairs=500,
+                    note="Price missing")
+    left = Line(Result(make_car(reg="L"), "scored", 100, mot=history), repairs=100, note="Over")
+    drop = Result(make_car(reg="D"), "dropped", reasons=["Write-off"], mot=history)
+    path = tmp_path / "shortlist.xlsx"
+    write_excel(Shortlist([car], [left], [unpriced]), [Result(make_car(reg="X"), "unverified")],
+                [drop], path)
 
-    found = faults(tmp_path, cars=[car])
+    book = openpyxl.load_workbook(path)
 
-    assert [(row["Year"], row["Fault type"], row["Fault"]) for row in found] == [
-        (2025, "Dangerous (fail)", "Brake pipe leaking"),
-        (2025, "Fixed at the test", "Lamp not working"),
-        (2023, "Advisory", "Tyre worn")]
-    assert (found[0]["Reg"], found[0]["List"], found[0]["Test date"], found[0]["Result"]) == (
-        "A", "Shortlist", "04/03/2025", "Fail")
-
-
-def test_mot_faults_cover_every_list_and_say_when_there_are_none(tmp_path):
-    left = Line(Result(make_car(reg="LEFT"), "scored", 100, mot=(mot(2025, passed=True),)), repairs=100)
-    unknown = Result(make_car(reg="UNKNOWN"), "unverified")
-    drop = Result(make_car(reg="DROP"), "dropped", mot=(mot(2024, ("MAJOR", "Exhaust leaking")),))
-
-    found = faults(tmp_path, left_out=[left], unverified=[unknown], dropped=[drop])
-
-    assert [(row["Reg"], row["List"], row["Fault"]) for row in found] == [
-        ("LEFT", "Not shortlisted", "No faults recorded"),
-        ("UNKNOWN", "Unverified", "No MOT history found"),
-        ("DROP", "Dropped", "Exhaust leaking")]
+    for name, row_number, expected in (
+        ("Shortlist", 2, "2025: Headlamp aim wrong"), ("Not graded", 1, "2025: Headlamp aim wrong"),
+        ("Not shortlisted", 1, "2025: Headlamp aim wrong"), ("Dropped", 1, "2025: Headlamp aim wrong"),
+        ("Unverified", 1, "No MOT history"),
+    ):
+        sheet = rows(book[name])
+        assert dict(zip(sheet[0], sheet[row_number]))["MOT fails"] == expected, name
