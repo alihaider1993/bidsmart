@@ -130,35 +130,73 @@ def test_typed_price_too_low_keeps_the_car_off_the_shortlist():
     assert "not worth bidding" in updated.left_out[0].note
 
 
-def ungraded(reg):
-    return Result(make_car(reg=reg, grade=None, vat="Margin"), "ungraded", 100)
+def ungraded(reg, **car):
+    return Result(make_car(reg=reg, **{"grade": None, "vat": "Margin", **car}), "ungraded", 100)
+
+
+MISSING = Price(ok=False, error="No similar cars")
+
+
+def not_graded(results, first, second=None):
+    return add_not_graded(build([], first), results, first, second or first, SETTINGS, RULES)
 
 
 def test_ungraded_cars_are_priced_as_grade_4_in_their_own_list():
     graded = build([result("A")], Prices())
 
-    shortlist = add_not_graded(graded, [ungraded("U")], Prices(), SETTINGS, RULES)
+    shortlist = add_not_graded(graded, [ungraded("U")], Prices(), Prices(), SETTINGS, RULES)
 
     assert (regs(shortlist.cars), regs(shortlist.not_graded)) == (["A"], ["U"])
     assert shortlist.not_graded[0].repairs == RULES["repairs_by_grade"][4]
 
 
-def test_ungraded_cars_have_their_own_limit_and_left_outs_are_listed():
-    prices = Prices(DEAR=30_000)
-    cars = [ungraded("DEAR")] + [ungraded(f"U{n}") for n in range(20)]
+def test_every_ungraded_car_is_searched_and_listed():
+    prices = Prices()
+    cars = [ungraded(f"U{n}") for n in range(60)]
 
-    shortlist = add_not_graded(build([], prices), cars, prices, SETTINGS, RULES)
+    shortlist = not_graded(cars, prices)
 
-    assert len(shortlist.not_graded) == RULES["ungraded"]["size"]
-    assert regs(shortlist.left_out) == ["DEAR"]
+    assert (len(shortlist.not_graded), len(prices.searched)) == (60, 60)
+
+
+def test_ungraded_car_with_no_price_is_searched_a_second_time():
+    first, second = Prices(default=MISSING), Prices()
+
+    shortlist = not_graded([ungraded("U")], first, second)
+
+    assert (first.searched, second.searched) == (["U"], ["U"])
+    assert shortlist.not_graded[0].bid.selling == 7600
+
+
+def test_a_priced_car_is_not_searched_again():
+    second = Prices()
+
+    not_graded([ungraded("U")], Prices(), second)
+
+    assert second.searched == []
+
+
+def test_still_unpriced_car_stays_in_the_list_with_no_selling_price():
+    (line,) = not_graded([ungraded("U")], Prices(default=MISSING)).not_graded
+
+    assert line.bid is None
+    assert "No similar cars" in line.note
+
+
+def test_dear_cheap_and_unknown_vat_cars_stay_listed_with_the_reason():
+    cars = [ungraded("DEAR"), ungraded("CHEAP"), ungraded("NOVAT", vat=None), ungraded("OK")]
+
+    shortlist = not_graded(cars, Prices(DEAR=30_000, CHEAP=1700))
+
+    assert regs(shortlist.not_graded) == ["OK", "DEAR", "CHEAP", "NOVAT"]
+    assert shortlist.left_out == []
+    notes = {line.result.car.reg: line.note for line in shortlist.not_graded}
+    assert "limit" in notes["DEAR"] and "VAT" in notes["NOVAT"] and notes["OK"] is None
 
 
 def test_typed_price_keeps_an_ungraded_car_in_its_own_list():
-    prices = Prices(default=Price(ok=False, error="none"))
-    shortlist = add_not_graded(build([], prices), [ungraded("U")], prices, SETTINGS, RULES)
+    shortlist = not_graded([ungraded("U")], Prices(default=MISSING))
 
-    updated = apply_typed_price(shortlist, "U", 6000, SETTINGS, RULES)
-
-    assert (updated.cars, regs(updated.not_graded), updated.left_out) == ([], ["U"], [])
-    again = apply_typed_price(updated, "U", 1500, SETTINGS, RULES)
-    assert (again.not_graded, regs(again.left_out)) == ([], ["U"])
+    for typed in (6000, 1500):
+        updated = apply_typed_price(shortlist, "U", typed, SETTINGS, RULES)
+        assert (updated.cars, regs(updated.not_graded), updated.left_out) == ([], ["U"], [])

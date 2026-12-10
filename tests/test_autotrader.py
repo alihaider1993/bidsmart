@@ -251,3 +251,20 @@ def test_notices_when_autotrader_drops_the_model_from_the_search(final, changed)
 
 def test_model_is_searched_by_the_name_autotrader_uses():
     assert query(make_car(make="TOYOTA", model="RAV 4"))[1]["model"] == "RAV4"
+
+
+def test_fresh_search_ignores_what_was_saved(tmp_path):
+    fetch = Fake([block(name="Hyundai i10")], priced(7000))
+    search = session(tmp_path, fetch)
+
+    assert search.price(CORSA).ok is False
+    assert search.price(CORSA, fresh=True).median == 7000
+
+
+def test_fresh_search_still_stops_after_a_block(tmp_path):
+    fetch = Fake(Blocked("CAPTCHA"))
+    search = session(tmp_path, fetch)
+    search.price(CORSA)
+
+    assert search.price(CORSA, fresh=True).ok is False
+    assert len(fetch.urls) == 1

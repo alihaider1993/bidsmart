@@ -38,8 +38,7 @@ def build_shortlist(
         if len(cars) == size or searches == max_searches:
             break
         car = result.car
-        grade = rules["ungraded"]["as_grade"] if car.grade is None else car.grade
-        repairs = repair_amount(grade, rules)
+        repairs = repair_amount(car.grade, rules)
         if repairs is None:
             left_out.append(Line(result, None, note=f"No repair amount for grade {car.grade}"))
             continue
@@ -57,15 +56,35 @@ def add_not_graded(
     shortlist: Shortlist,
     ranked: list[Result],
     price: Callable[[Car], Price],
+    again: Callable[[Car], Price],
     settings: Settings,
     rules: dict,
 ) -> Shortlist:
-    """Price ungraded cars into their own list, with their own search allowance."""
-    limits = rules["ungraded"]
-    extra = build_shortlist(
-        ranked, price, settings, rules, limits["size"], limits["max_searches"])
-    return replace(shortlist, not_graded=extra.cars,
-                   left_out=shortlist.left_out + extra.left_out)
+    """Every ungraded car, searched a second time if the first gives no price.
+
+    All of them are listed. One that cannot be priced has no selling price or bid.
+    """
+    repairs = repair_amount(rules["ungraded"]["as_grade"], rules)
+    lines = []
+    for result in ranked:
+        car = result.car
+        if car.vat not in VAT_MARKERS:
+            lines.append(Line(result, repairs, note="VAT marker unknown: no max bid"))
+            continue
+        found = price(car)
+        if not found.ok:
+            found = again(car)
+        lines.append(_priced(Line(result, repairs), found, settings, rules))
+    return replace(shortlist, not_graded=_for_review(lines))
+
+
+def _for_review(lines: list[Line]) -> list[Line]:
+    """Cars with a bid first, cheapest first; then the rest in ranking order."""
+    def key(line: Line) -> tuple:
+        biddable = line.bid is not None and line.bid.max_bid is not None
+        return (False, line.bid.selling) if biddable else (True, 0)
+
+    return sorted(lines, key=key)
 
 
 def _sectioned(cars: list[Line], lower: int) -> list[Line]:
@@ -110,11 +129,11 @@ def apply_typed_price(
     cars, not_graded, left_out = (
         [line for line in group if line is not old]
         for group in (shortlist.cars, shortlist.not_graded, shortlist.left_out))
-    if not new.bid.max_bid:
-        left_out.append(new)
-    elif new.result.status == "ungraded":
+    if new.result.status == "ungraded":  # these always stay in their own list
         not_graded.append(new)
-    else:
+    elif new.bid.max_bid:
         cars.append(new)
+    else:
+        left_out.append(new)
     lower = rules["shortlist_defaults"]["lower_section_below"]
-    return Shortlist(_sectioned(cars, lower), left_out, _sectioned(not_graded, lower))
+    return Shortlist(_sectioned(cars, lower), left_out, _for_review(not_graded))

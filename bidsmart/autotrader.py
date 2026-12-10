@@ -198,10 +198,11 @@ class PriceSession:
         if self._browser:
             self._browser.close()
 
-    def price(self, car: Car) -> Price:
+    def price(self, car: Car, fresh: bool = False) -> Price:
+        """fresh=True searches again even if there is a saved page."""
         url = search_url(car, self._postcode)
         name = "autotrader_" + hashlib.sha1(url.encode()).hexdigest()[:16]
-        cached = read_cache(self._cache_dir, name)
+        cached = None if fresh else read_cache(self._cache_dir, name)
         if cached is not None:
             return summarise(parse_adverts(cached["blocks"]), car)
         if self.blocked:

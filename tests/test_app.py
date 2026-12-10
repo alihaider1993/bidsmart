@@ -83,7 +83,7 @@ def fake_run(monkeypatch):
     def price_cars(ranked, ungraded, settings, rules, on_search=None):
         price = lambda car: found[car.reg]
         shortlist = build_shortlist(ranked, price, settings, rules)
-        return add_not_graded(shortlist, ungraded, price, settings, rules), False
+        return add_not_graded(shortlist, ungraded, price, price, settings, rules), False
 
     monkeypatch.setattr(run, "price_cars", price_cars)
 

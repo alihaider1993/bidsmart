@@ -13,7 +13,7 @@ from bidsmart.shortlist import Line, Shortlist
 CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Year", "Miles"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
     "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
-    "Adverts used", "Price confidence", "Score", "Grade", "VAT", "Profit", "Buyer fee",
+    "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
     "Repairs (by grade)", "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
 MONEY_HEADINGS = {
@@ -80,11 +80,19 @@ def _bid_row(sheet, line: Line) -> None:
 
 
 def _shortlist_row(line: Line) -> list:
+    """Price and bid cells are blank for a car that could not be priced."""
     result, car, price, bid = line.result, line.result.car, line.price, line.bid
+    priced = price is not None and price.ok
+    confidence = None
+    if priced:
+        confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return _car(result) + [
-        bid.max_bid, bid.selling, price.low, price.median, price.high, price.matches,
-        "Typed in" if not price.matches else "Low" if price.low_confidence else "OK", result.score, car.grade or "Not graded", car.vat,
-        bid.profit, bid.buyer_fee, bid.repairs, bid.transport, bid.preparation,
+        bid.max_bid if bid else None, bid.selling if bid else None,
+        price.low if priced else None, price.median if priced else None,
+        price.high if priced else None, price.matches if priced else None,
+        confidence, line.note, result.score, car.grade or "Not graded", car.vat,
+        bid.profit if bid else None, bid.buyer_fee if bid else None, line.repairs,
+        bid.transport if bid else None, bid.preparation if bid else None,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]
 
@@ -100,7 +108,7 @@ def _table(sheet, headings: list[str], rows: list[list]) -> None:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "B2"
     for number, heading in enumerate(headings, start=1):
-        wide = heading in ("Derivative", "Why", "Points off", "Check")
+        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check")
         sheet.column_dimensions[get_column_letter(number)].width = 40 if wide else 14
     for row in rows:
         _append(sheet, row)

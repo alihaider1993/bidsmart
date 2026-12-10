@@ -64,16 +64,19 @@ def price_cars(
     searches = 0
     with ThreadPoolExecutor(max_workers=1) as browser_thread:
 
-        def price(car):
+        def price(car, fresh=False):
             nonlocal searches
             searches += 1
             if on_search:
                 on_search(searches, car)
-            return browser_thread.submit(session.price, car).result()
+            return browser_thread.submit(session.price, car, fresh).result()
+
+        def again(car):
+            return price(car, fresh=True)
 
         try:
             shortlist = build_shortlist(ranked, price, settings, rules)
-            shortlist = add_not_graded(shortlist, ungraded, price, settings, rules)
+            shortlist = add_not_graded(shortlist, ungraded, price, again, settings, rules)
             return shortlist, session.blocked
         finally:
             browser_thread.submit(session.__exit__, None, None, None).result()

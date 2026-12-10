@@ -19,7 +19,7 @@ def test_browser_work_stays_on_one_other_thread_and_progress_on_ours(monkeypatch
         def __init__(self, cache_dir, postcode):
             pass
 
-        def price(self, car):
+        def price(self, car, fresh=False):
             browser_threads.add(threading.current_thread())
             return Price(ok=True, low=7900, median=8000, high=8100, matches=5)
 

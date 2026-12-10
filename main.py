@@ -69,8 +69,10 @@ def main() -> None:
     print(f"Not graded, to review ({len(shortlist.not_graded)}):")
     for line in shortlist.not_graded:
         car, bid = line.result.car, line.bid
-        print(f"  {car.reg:8} {car.reg_date:%Y} {car.make} {car.model}: sells £{bid.selling:,}, "
-              f"max bid £{bid.max_bid:,} ({car.vat}, {line.price.matches} adverts)")
+        sells = f"sells £{bid.selling:,}" if bid else "no selling price"
+        most = f", max bid £{bid.max_bid:,}" if bid and bid.max_bid else ""
+        print(f"  {car.reg:8} {car.reg_date:%Y} {car.make} {car.model}: {sells}{most}"
+              + (f" ({line.note})" if line.note else ""))
     print(f"{len(shortlist.cars)} shortlisted, {len(shortlist.left_out)} left out:")
     for note, number in Counter(line.note for line in shortlist.left_out).most_common():
         print(f"  {number:3} {note}")

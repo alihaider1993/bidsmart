@@ -94,3 +94,16 @@ def test_ungraded_cars_have_their_own_sheet_marked_not_graded(tmp_path):
     row = dict(zip(sheet[0], sheet[1]))
     assert (row["Reg"], row["Grade"], row["Max bid"]) == ("U", "Not graded", 2320)
     assert "U" not in [r[0] for r in rows(book["Shortlist"])]
+
+
+def test_unpriced_ungraded_car_has_a_blank_selling_price_and_a_note(tmp_path):
+    unpriced = Line(Result(make_car(reg="U", grade=None), "ungraded", 100), repairs=500,
+                    price=Price(ok=False, error="none"), note="Price missing: none")
+    path = tmp_path / "shortlist.xlsx"
+    write_excel(Shortlist([], [], [unpriced]), [], [], path)
+
+    sheet = rows(openpyxl.load_workbook(path)["Not graded"])
+
+    row = dict(zip(sheet[0], sheet[1]))
+    assert (row["Selling price"], row["Max bid"], row["Price confidence"]) == (None, None, None)
+    assert row["Note"] == "Price missing: none"

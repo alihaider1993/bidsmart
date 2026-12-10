@@ -80,8 +80,7 @@ def build_shortlist(upload, filters: Filters, saved, slot) -> None:
         bar.progress(done / total if total else 1.0, text=f"Checking MOT and DVLA: {done} of {total}")
 
     def searching(number: int, car) -> None:
-        most = 40 + rules["ungraded"]["max_searches"]
-        bar.progress(min(number / most, 1.0),
+        bar.progress(min(number / most_searches, 1.0),
                      text=f"AutoTrader search {number}: {car.make} {car.model} ({car.reg})")
 
     try:
@@ -92,6 +91,7 @@ def build_shortlist(upload, filters: Filters, saved, slot) -> None:
         ranked, ungraded = (
             rank(results, date.today(), DEFAULTS["older_group_age"], status)
             for status in ("scored", "ungraded"))
+        most_searches = 40 + 2 * len(ungraded)
         shortlist, blocked = run.price_cars(ranked, ungraded, saved.settings, rules, searching)
     except (NotAManheimExport, DvlaAuthError, DvsaAuthError) as error:
         bar.empty()
@@ -109,9 +109,12 @@ def car_row(car) -> dict:
 
 def shortlist_row(line: Line) -> dict:
     car, price, bid = line.result.car, line.price, line.bid
-    confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
+    confidence = None
+    if price is not None and price.ok:
+        confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return {
-        **car_row(car), "Max bid": bid.max_bid, "Selling price": bid.selling,
+        **car_row(car), "Max bid": bid.max_bid if bid else None,
+        "Selling price": bid.selling if bid else None,
         "Price confidence": confidence, "Score": line.result.score,
         "Grade": car.grade or "Not graded", "VAT": car.vat,
         "Lot": car.lot_no, "Location": car.location,
@@ -121,7 +124,7 @@ def shortlist_row(line: Line) -> dict:
 
 def table(rows: list[dict]) -> None:
     if rows:
-        st.dataframe(rows, hide_index=True,
+        st.dataframe(rows, hide_index=True, placeholder="",
                      column_config={"Max bid": POUNDS, "Selling price": POUNDS})
     else:
         st.caption("None.")
@@ -142,7 +145,8 @@ def show(built: dict, saved) -> None:
     st.subheader(f"Not graded: review before bidding ({len(shortlist.not_graded)})")
     st.caption(f"Manheim gave no grade. Repairs are assumed to be grade "
                f"{RULES['ungraded']['as_grade']}.")
-    table([shortlist_row(line) for line in shortlist.not_graded])
+    table([{"Reg": line.result.car.reg, "Note": line.note, **shortlist_row(line)}
+           for line in shortlist.not_graded])
 
     st.subheader("Not shortlisted")
     table([{**car_row(line.result.car), "Why": line.note} for line in shortlist.left_out])
