@@ -3,14 +3,14 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-11 done and pushed. Step 12: fresh 199-car export run end to end (3 dropped, 51 unverified, 20 shortlisted); waiting for the owner to check the results. 225 tests pass.
+- Steps 1-12 done. Step 13: setup package built (`python make_package.py` makes `output\BidSmart-install.zip`) and clean-installed on the owner's PC. Next: the owner installs it, then on ZAK Motors' PC. 242 tests pass.
 - Start the page: `.venv\Scripts\python.exe -m streamlit run app.py`.
 - 2026-12-10: repairs are a fixed amount by grade. The tool no longer uses Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 
 ## Purpose
-A paying customer, a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which 10-20 are worth bidding on and the most to bid on each. They run the tool themselves.
+A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF), a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which 10-20 are worth bidding on and the most to bid on each. They run the tool themselves.
 
 **Goals:** a trustworthy shortlist; a max bid the customer can check line by line; usable without a developer.
 

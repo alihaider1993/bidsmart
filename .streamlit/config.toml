@@ -2,6 +2,7 @@
 # Only this computer can open the page.
 address = "localhost"
 maxUploadSize = 20
+showEmailPrompt = false
 
 [browser]
 gatherUsageStats = false
