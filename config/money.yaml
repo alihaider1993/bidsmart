@@ -21,7 +21,7 @@ settings:
   transport: 200
   preparation: 300
   discount: 0.05       # taken off the AutoTrader asking price
-  postcode: SN1 2PE    # AutoTrader searches from here
+  postcode: SL4 4QF    # AutoTrader searches from here
 
 # Each band is [selling price from, amount].
 profit_bands: [[0, 500], [5000, 800], [10000, 1200], [20000, 2000]]

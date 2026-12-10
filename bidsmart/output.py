@@ -16,6 +16,12 @@ SHORTLIST_HEADINGS = CAR_HEADINGS + [
     "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
     "Repairs (by grade)", "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
+MOT_HEADINGS = ["Reg", "Make", "Model", "List", "Year", "Test date", "Result", "Mileage",
+                "Fault type", "Fault"]
+FAULT_TYPES = {
+    "DANGEROUS": "Dangerous (fail)", "MAJOR": "Major (fail)", "FAIL": "Fail",
+    "PRS": "Fixed at the test", "MINOR": "Minor", "ADVISORY": "Advisory",
+    "USER ENTERED": "Tester's note"}
 MONEY_HEADINGS = {
     "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Profit", "Buyer fee", "Repairs (by grade)", "Transport", "Preparation"}
@@ -43,12 +49,40 @@ def write_excel(
     for title, results in (("Unverified", unverified), ("Dropped", dropped)):
         _table(book.create_sheet(title), CAR_HEADINGS + ["Why"],
                [_car(result) + ["; ".join(result.reasons)] for result in results])
+    _mot_sheet(book.create_sheet("MOT faults"), [
+        ("Shortlist", [line.result for line in shortlist.cars]),
+        ("Not graded", [line.result for line in shortlist.not_graded]),
+        ("Not shortlisted", [line.result for line in shortlist.left_out]),
+        ("Unverified", unverified),
+        ("Dropped", dropped)])
     notes = book.create_sheet("Notes")
     for text in NOTES:
         notes.append([text])
     notes.column_dimensions["A"].width = 95
     path.parent.mkdir(parents=True, exist_ok=True)
     book.save(path)
+
+
+def _mot_sheet(sheet, lists: list[tuple[str, list[Result]]]) -> None:
+    """Every MOT fault of every car in the file: one row each, newest test first."""
+    _table(sheet, MOT_HEADINGS, [])
+    for name, results in lists:
+        for result in results:
+            car = result.car
+            for row in _fault_rows(result):
+                _append(sheet, [car.reg, car.make, car.model, name, *row])
+    sheet.column_dimensions[get_column_letter(len(MOT_HEADINGS))].width = 90
+    sheet.auto_filter.ref = sheet.dimensions
+
+
+def _fault_rows(result: Result) -> list[list]:
+    """Year, date, result, mileage, type and text for each fault."""
+    rows = [
+        [test.date.year, f"{test.date:%d/%m/%Y}", "Pass" if test.passed else "Fail", test.miles,
+         FAULT_TYPES.get(kind, kind.title()), text]
+        for test in reversed(result.mot) for kind, text in test.defects]
+    nothing = "No faults recorded" if result.mot else "No MOT history found"
+    return rows or [[None, None, None, None, None, nothing]]
 
 
 def _shortlist_sheet(sheet, lines: list[Line]) -> None:
@@ -108,7 +142,7 @@ def _table(sheet, headings: list[str], rows: list[list]) -> None:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "B2"
     for number, heading in enumerate(headings, start=1):
-        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check")
+        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check", "Fault")
         sheet.column_dimensions[get_column_letter(number)].width = 40 if wide else 14
     for row in rows:
         _append(sheet, row)

@@ -119,3 +119,9 @@ def test_progress_is_reported_as_each_car_finishes_on_the_callers_thread(tmp_pat
 
     assert [(done, total) for done, total, _ in seen] == [(0, 2), (1, 2), (2, 2)]
     assert {thread for *_, thread in seen} == {threading.current_thread()}
+
+
+def test_each_checked_car_keeps_its_mot_history(tmp_path):
+    (result,) = run(export(tmp_path, {"Reg No.": "SCORED"}))
+
+    assert result.mot == make_dvsa().tests

@@ -10,7 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
 from bidsmart.dvla import DvlaAuthError, DvlaResult
-from bidsmart.dvsa import DvsaAuthError, DvsaResult
+from bidsmart.dvsa import DvsaAuthError, DvsaResult, MotTest
 from bidsmart.filters import Filters, exclusion_reason
 from bidsmart.loader import load_export
 from bidsmart.models import Car
@@ -24,6 +24,7 @@ class Result:
     score: int | None = None
     reasons: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
+    mot: tuple[MotTest, ...] = ()  # MOT history, oldest first
 
 
 class State(TypedDict):
@@ -70,13 +71,11 @@ def run_pipeline(
 
     def check(state: CheckState) -> dict:
         car = state["car"]
-        assessment = score_car(
-            car,
-            _safely(dvla, car.reg, DvlaResult, "DVLA check failed"),
-            _safely(dvsa, car.reg, DvsaResult, "MOT history check failed"),
-            today, rules)
+        registration = _safely(dvla, car.reg, DvlaResult, "DVLA check failed")
+        history = _safely(dvsa, car.reg, DvsaResult, "MOT history check failed")
+        assessment = score_car(car, registration, history, today, rules)
         result = Result(car, assessment.status, assessment.score,
-                        assessment.reasons, assessment.flags)
+                        assessment.reasons, assessment.flags, history.tests)
         return {"results": [(state["position"], result)]}
 
     builder = StateGraph(State)

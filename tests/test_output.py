@@ -1,10 +1,12 @@
 from dataclasses import replace
+from datetime import date
 
 import openpyxl
 
 from bidsmart.autotrader import Price
 from bidsmart.graph import Result
 from bidsmart.money import Bid
+from bidsmart.dvsa import MotTest
 from bidsmart.output import write_excel
 from bidsmart.shortlist import Line, Shortlist
 from tests.factories import make_car
@@ -31,7 +33,7 @@ def rows(sheet):
 def test_has_the_expected_sheets(tmp_path):
     book = write(tmp_path)
 
-    assert book.sheetnames == ["Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped", "Notes"]
+    assert book.sheetnames == ["Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped", "MOT faults", "Notes"]
 
 
 def test_shortlist_has_two_sections_and_the_bid(tmp_path):
@@ -107,3 +109,41 @@ def test_unpriced_ungraded_car_has_a_blank_selling_price_and_a_note(tmp_path):
     row = dict(zip(sheet[0], sheet[1]))
     assert (row["Selling price"], row["Max bid"], row["Price confidence"]) == (None, None, None)
     assert row["Note"] == "Price missing: none"
+
+
+def mot(year, *defects, passed=False):
+    return MotTest(date(year, 3, 4), passed, 50_000, (), defects=defects)
+
+
+def faults(tmp_path, **lists):
+    sheet = rows(write(tmp_path, **lists)["MOT faults"])
+    return [dict(zip(sheet[0], row)) for row in sheet[1:]]
+
+
+def test_mot_faults_are_listed_newest_first_with_their_year(tmp_path):
+    car = line("A")
+    history = (mot(2023, ("ADVISORY", "Tyre worn"), passed=True), mot(2024, passed=True),
+               mot(2025, ("DANGEROUS", "Brake pipe leaking"), ("PRS", "Lamp not working")))
+    car = replace(car, result=replace(car.result, mot=history))
+
+    found = faults(tmp_path, cars=[car])
+
+    assert [(row["Year"], row["Fault type"], row["Fault"]) for row in found] == [
+        (2025, "Dangerous (fail)", "Brake pipe leaking"),
+        (2025, "Fixed at the test", "Lamp not working"),
+        (2023, "Advisory", "Tyre worn")]
+    assert (found[0]["Reg"], found[0]["List"], found[0]["Test date"], found[0]["Result"]) == (
+        "A", "Shortlist", "04/03/2025", "Fail")
+
+
+def test_mot_faults_cover_every_list_and_say_when_there_are_none(tmp_path):
+    left = Line(Result(make_car(reg="LEFT"), "scored", 100, mot=(mot(2025, passed=True),)), repairs=100)
+    unknown = Result(make_car(reg="UNKNOWN"), "unverified")
+    drop = Result(make_car(reg="DROP"), "dropped", mot=(mot(2024, ("MAJOR", "Exhaust leaking")),))
+
+    found = faults(tmp_path, left_out=[left], unverified=[unknown], dropped=[drop])
+
+    assert [(row["Reg"], row["List"], row["Fault"]) for row in found] == [
+        ("LEFT", "Not shortlisted", "No faults recorded"),
+        ("UNKNOWN", "Unverified", "No MOT history found"),
+        ("DROP", "Dropped", "Exhaust leaking")]

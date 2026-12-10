@@ -37,7 +37,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Take a repair amount from the grade and rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
-7. Apply the selling price limit, calculate max bids, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**.
+7. Apply the selling price limit, calculate max bids, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT faults" sheet listing every MOT fault, with its year, for each car in the file.
 
 If the price limit or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
 
@@ -107,7 +107,7 @@ Defaults for this customer, who mostly buys cars worth under £5,000 and some un
 | Asking-price discount | 5% |
 | Repairs | By grade: 1 £0, 2 £100, 3 £250, 4 £500, 5 £900 **(builder's call: amounts, the customer should confirm)** |
 
-All values are editable on the page and saved between runs. The AutoTrader search postcode defaults to SN1 2PE.
+All values are editable on the page and saved between runs. The AutoTrader search postcode defaults to SL4 4QF (ZAK Motors).
 
 **Max bid** for a VAT-registered buyer **(builder's call: the customer's accountant must confirm before handover)**:
 

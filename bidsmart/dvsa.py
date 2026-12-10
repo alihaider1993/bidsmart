@@ -30,6 +30,7 @@ class MotTest:
     miles: int | None
     advisories: tuple[str, ...]
     fixed_on_site: bool = False  # failed, but every fault was put right there
+    defects: tuple[tuple[str, str], ...] = ()  # every fault: (DVSA type, text)
 
 
 @dataclass(frozen=True)
@@ -140,6 +141,7 @@ def _test(raw: dict) -> MotTest:
         ),
         # PRS is DVSA's "pass after rectification at the station".
         fixed_on_site=not passed and "PRS" in types and types <= {"PRS", *ADVISORY_TYPES},
+        defects=tuple((defect.get("type") or "", defect.get("text") or "") for defect in defects),
     )
 
 

@@ -3,6 +3,7 @@ from datetime import date
 import httpx
 import pytest
 
+from bidsmart.cache import write_cache
 from bidsmart.dvsa import DvsaAuthError, DvsaClient
 
 
@@ -173,3 +174,16 @@ def test_rejected_api_key_stops_the_run(tmp_path):
 def test_rejected_login_stops_the_run(tmp_path):
     with pytest.raises(DvsaAuthError):
         dvsa(FakeDvsa(token_status=401), tmp_path).lookup("AB18CDE")
+
+
+def test_every_fault_is_kept_with_its_type(tmp_path):
+    defects = [{"type": "DANGEROUS", "text": "Tyre cords exposed"},
+               {"type": "ADVISORY", "text": "Brake pipe corroded"}]
+    data = {"motTests": [{"completedDate": "2025-03-04T10:00:00Z", "testResult": "FAILED",
+                          "odometerValue": "50000", "odometerResultType": "READ",
+                          "odometerUnit": "MI", "defects": defects}]}
+    write_cache(tmp_path, "dvsa_AB18CDE", data)
+
+    (test,) = dvsa(None, tmp_path).lookup("AB18CDE").tests
+
+    assert test.defects == (("DANGEROUS", "Tyre cords exposed"), ("ADVISORY", "Brake pipe corroded"))
