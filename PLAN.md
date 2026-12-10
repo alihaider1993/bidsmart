@@ -3,7 +3,7 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. Step 13: setup package built (`python make_package.py` makes `output\BidSmart-install.zip`) and clean-installed on the owner's PC. Next: the owner installs it, then on ZAK Motors' PC. 242 tests pass.
+- Steps 1-12 done. Step 13: setup package built (`python make_package.py` makes `output\BidSmart-install.zip`) and the current package (with the shortlist changes) clean-installed in a test folder on the owner's PC. Next: the owner installs it, then on ZAK Motors' PC. 303 tests pass.
 - Start the page: `.venv\Scripts\python.exe -m streamlit run app.py`.
 - 2026-12-10: the owner removed repair costs from the tool altogether. It does not use Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
