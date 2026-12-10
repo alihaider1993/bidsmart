@@ -247,3 +247,7 @@ def test_notices_when_autotrader_drops_the_model_from_the_search(final, changed)
     asked = search_url(CORSA, "SN1 2PE")
 
     assert search_changed(asked, "https://www.autotrader.co.uk/car-search?" + final) is changed
+
+
+def test_model_is_searched_by_the_name_autotrader_uses():
+    assert query(make_car(make="TOYOTA", model="RAV 4"))[1]["model"] == "RAV4"

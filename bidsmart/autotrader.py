@@ -158,7 +158,8 @@ def _model(car: Car) -> str:
     words = car.model.split()
     while len(words) > 1 and re.match(CONFIG["model_extra_words"], words[-1]):
         words.pop()
-    return " ".join(words)
+    name = " ".join(words)
+    return CONFIG["model_names"].get(name, name)
 
 
 def _plain(text: str) -> str:

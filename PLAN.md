@@ -3,7 +3,7 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-10 done and pushed; step 11 (the page) built and checked in a browser, waiting for the owner to try it. 222 tests pass.
+- Steps 1-11 done and pushed. Step 12: fresh 199-car export run end to end (3 dropped, 51 unverified, 20 shortlisted); waiting for the owner to check the results. 225 tests pass.
 - Start the page: `.venv\Scripts\python.exe -m streamlit run app.py`.
 - 2026-12-10: repairs are a fixed amount by grade. The tool no longer uses Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.

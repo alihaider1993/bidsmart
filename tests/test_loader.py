@@ -116,3 +116,10 @@ def test_file_that_is_not_a_workbook_is_not_an_export(tmp_path):
 def test_row_without_a_reg_is_reported_not_skipped(tmp_path):
     with pytest.raises(NotAManheimExport, match="row 5"):
         load_export(export(tmp_path, {}, {"Reg No.": ""}))
+
+
+@pytest.mark.parametrize("grade", ["Unclassified", "U"])
+def test_a_car_without_a_numbered_grade_loads_with_no_grade(tmp_path, grade):
+    (car,) = load_export(export(tmp_path, {"Vehicle Grade": grade}))
+
+    assert car.grade is None

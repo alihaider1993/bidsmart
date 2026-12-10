@@ -70,7 +70,7 @@ def _car(cells: dict[str, str | None]) -> Car:
         vat=cells.get("VAT"),
         v5=cells.get("V5"),
         vcar=cells.get("VCar"),
-        grade=_number(cells.get("Vehicle Grade")),
+        grade=_grade(cells.get("Vehicle Grade")),
         mot_expiry=_date(cells.get("MOT Expiry")),
         keepers=_number(cells.get("Number of Keepers")),
         services=_number(cells.get("Services")),
@@ -92,6 +92,14 @@ def _date(text: str | None) -> date | None:
 
 def _number(text: str | None) -> int | None:
     return int(float(text.replace(",", ""))) if text else None
+
+
+def _grade(text: str | None) -> int | None:
+    """Manheim also writes words such as "Unclassified": that is no grade."""
+    try:
+        return _number(text)
+    except ValueError:
+        return None
 
 
 def _miles(reading: str | None, unit: str | None) -> int | None:
