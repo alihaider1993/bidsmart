@@ -1,4 +1,7 @@
-"""Decide whether a car is dropped, unverified, or scored out of 100."""
+"""Decide whether a car is dropped, unverified, or scored out of 100.
+
+A car whose only gap is the Manheim grade is scored but kept apart as "ungraded".
+"""
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -18,7 +21,7 @@ RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "scoring.yaml"
 
 @dataclass(frozen=True)
 class Assessment:
-    status: Literal["scored", "dropped", "unverified"]
+    status: Literal["scored", "ungraded", "dropped", "unverified"]
     score: int | None = None
     reasons: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
@@ -33,12 +36,14 @@ def score_car(car: Car, dvla: DvlaResult, dvsa: DvsaResult, today: date, rules: 
     drops = _drop_reasons(car, dvla, dvsa, rules)
     if drops:
         return Assessment("dropped", reasons=drops, flags=flags)
+    no_grade = ["No vehicle grade in the listing"] if car.grade is None else []
     unknown = _unverified_reasons(car, dvla, dvsa)
     if unknown:
-        return Assessment("unverified", reasons=unknown, flags=flags)
+        return Assessment("unverified", reasons=no_grade + unknown, flags=flags)
     penalties = _penalties(car, dvsa.tests, today, rules)
     score = max(100 - sum(points for points, _ in penalties), 0)
-    return Assessment("scored", score, [f"{why} (-{points})" for points, why in penalties], flags)
+    reasons = [f"{why} (-{points})" for points, why in penalties]
+    return Assessment("ungraded" if no_grade else "scored", score, reasons, flags)
 
 
 def _drop_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult, rules: dict) -> list[str]:
@@ -71,8 +76,6 @@ def _drop_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult, rules: dict) -> 
 
 def _unverified_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult) -> list[str]:
     reasons = []
-    if car.grade is None:
-        reasons.append("No vehicle grade in the listing")
     if car.odometer_miles is None:
         reasons.append("No odometer reading in the listing")
     if not dvla.ok:

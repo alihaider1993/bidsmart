@@ -2,7 +2,7 @@ from bidsmart.autotrader import Price
 from bidsmart.graph import Result
 from bidsmart.money import default_settings
 from bidsmart.ranking import load_money_rules
-from bidsmart.shortlist import apply_typed_price, build_shortlist, reprice
+from bidsmart.shortlist import add_not_graded, apply_typed_price, build_shortlist, reprice
 from tests.factories import make_car
 
 RULES = load_money_rules()
@@ -128,3 +128,37 @@ def test_typed_price_too_low_keeps_the_car_off_the_shortlist():
 
     assert updated.cars == []
     assert "not worth bidding" in updated.left_out[0].note
+
+
+def ungraded(reg):
+    return Result(make_car(reg=reg, grade=None, vat="Margin"), "ungraded", 100)
+
+
+def test_ungraded_cars_are_priced_as_grade_4_in_their_own_list():
+    graded = build([result("A")], Prices())
+
+    shortlist = add_not_graded(graded, [ungraded("U")], Prices(), SETTINGS, RULES)
+
+    assert (regs(shortlist.cars), regs(shortlist.not_graded)) == (["A"], ["U"])
+    assert shortlist.not_graded[0].repairs == RULES["repairs_by_grade"][4]
+
+
+def test_ungraded_cars_have_their_own_limit_and_left_outs_are_listed():
+    prices = Prices(DEAR=30_000)
+    cars = [ungraded("DEAR")] + [ungraded(f"U{n}") for n in range(20)]
+
+    shortlist = add_not_graded(build([], prices), cars, prices, SETTINGS, RULES)
+
+    assert len(shortlist.not_graded) == RULES["ungraded"]["size"]
+    assert regs(shortlist.left_out) == ["DEAR"]
+
+
+def test_typed_price_keeps_an_ungraded_car_in_its_own_list():
+    prices = Prices(default=Price(ok=False, error="none"))
+    shortlist = add_not_graded(build([], prices), [ungraded("U")], prices, SETTINGS, RULES)
+
+    updated = apply_typed_price(shortlist, "U", 6000, SETTINGS, RULES)
+
+    assert (updated.cars, regs(updated.not_graded), updated.left_out) == ([], ["U"], [])
+    again = apply_typed_price(updated, "U", 1500, SETTINGS, RULES)
+    assert (again.not_graded, regs(again.left_out)) == ([], ["U"])

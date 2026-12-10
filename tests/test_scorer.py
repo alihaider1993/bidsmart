@@ -72,7 +72,6 @@ def test_dropped_beats_unverified():
 # --- unverified ---
 
 @pytest.mark.parametrize("changes", [
-    {"car": make_car(grade=None)},
     {"car": make_car(odometer_miles=None)},
     {"dvla": make_dvla(ok=False, error="Vehicle not found by DVLA")},
     {"dvsa": make_dvsa([], ok=False, error="Vehicle not found by DVSA")},
@@ -235,3 +234,16 @@ def test_points_add_up_with_a_reason_each():
 
     assert result.score == 60
     assert len(result.reasons) == 3
+
+
+def test_car_with_only_the_grade_missing_is_ungraded_and_still_scored():
+    result = assess(make_car(grade=None, keepers=4))
+
+    assert (result.status, result.score) == ("ungraded", 95)
+
+
+def test_ungraded_car_with_no_mileage_stays_unverified_and_says_both():
+    result = assess(make_car(grade=None, odometer_miles=None))
+
+    assert result.status == "unverified"
+    assert len(result.reasons) == 2

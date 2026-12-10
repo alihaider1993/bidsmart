@@ -61,7 +61,9 @@ Convert units before comparing mileages, and show the readings behind any drop.
 
 **Flagged (shown, no drop):** DVLA colour differs from listing; V5 not held by Manheim.
 
-**Unverified (separate list, never ranked with checked cars):** no grade, no odometer, or a DVLA/DVSA lookup that failed. A car under 3 years old with no MOT history is not a failed lookup.
+**Not graded (own list for the customer to review):** no Manheim grade but otherwise checked. Priced with the grade 4 repair amount and marked "Not graded"; up to 10 cars and 15 extra searches **(builder's call: limits)**.
+
+**Unverified (separate list, never ranked with checked cars):** no odometer, or a DVLA/DVSA lookup that failed. A car under 3 years old with no MOT history is not a failed lookup.
 
 **Points off (start at 100):** grade 4 -15, grade 5 -25; 2+ MOT fails in 3 years -15 (fails fixed at the test station do not count); same advisory 2+ years -10 each (max -20); MOT history gap -10 (over 18 months between tests or since the last one, allowing for the 2020 Covid extension, **builder's call**); odometer not warranted -10; no service history -10; over 15,000 miles a year -10; each keeper over 3 -5; MOT due within 30 days -5.
 

@@ -1,6 +1,6 @@
 """Price ranked cars until the shortlist is full."""
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from bidsmart.autotrader import Price
 from bidsmart.graph import Result
@@ -22,6 +22,7 @@ class Line:
 class Shortlist:
     cars: list[Line]  # cheaper section first
     left_out: list[Line]  # looked at but not shortlisted, each with a note
+    not_graded: list[Line] = field(default_factory=list)  # for the customer to review
 
 
 def build_shortlist(
@@ -37,7 +38,8 @@ def build_shortlist(
         if len(cars) == size or searches == max_searches:
             break
         car = result.car
-        repairs = repair_amount(car.grade, rules)
+        grade = rules["ungraded"]["as_grade"] if car.grade is None else car.grade
+        repairs = repair_amount(grade, rules)
         if repairs is None:
             left_out.append(Line(result, None, note=f"No repair amount for grade {car.grade}"))
             continue
@@ -49,6 +51,21 @@ def build_shortlist(
         (left_out if line.note else cars).append(line)
     lower = rules["shortlist_defaults"]["lower_section_below"]
     return Shortlist(_sectioned(cars, lower), left_out)
+
+
+def add_not_graded(
+    shortlist: Shortlist,
+    ranked: list[Result],
+    price: Callable[[Car], Price],
+    settings: Settings,
+    rules: dict,
+) -> Shortlist:
+    """Price ungraded cars into their own list, with their own search allowance."""
+    limits = rules["ungraded"]
+    extra = build_shortlist(
+        ranked, price, settings, rules, limits["size"], limits["max_searches"])
+    return replace(shortlist, not_graded=extra.cars,
+                   left_out=shortlist.left_out + extra.left_out)
 
 
 def _sectioned(cars: list[Line], lower: int) -> list[Line]:
@@ -85,12 +102,19 @@ def apply_typed_price(
     shortlist: Shortlist, reg: str, typed_price: int, settings: Settings, rules: dict
 ) -> Shortlist:
     """The shortlist with one car re-priced and moved to where it now belongs."""
-    lines = shortlist.cars + shortlist.left_out
+    lines = shortlist.cars + shortlist.not_graded + shortlist.left_out
     old = next(line for line in lines if line.result.car.reg == reg)
     new = reprice(old, typed_price, settings, rules)
     if new is old:
         return shortlist
-    cars = [line for line in shortlist.cars if line is not old]
-    left_out = [line for line in shortlist.left_out if line is not old]
-    (cars if new.bid.max_bid else left_out).append(new)
-    return Shortlist(_sectioned(cars, rules["shortlist_defaults"]["lower_section_below"]), left_out)
+    cars, not_graded, left_out = (
+        [line for line in group if line is not old]
+        for group in (shortlist.cars, shortlist.not_graded, shortlist.left_out))
+    if not new.bid.max_bid:
+        left_out.append(new)
+    elif new.result.status == "ungraded":
+        not_graded.append(new)
+    else:
+        cars.append(new)
+    lower = rules["shortlist_defaults"]["lower_section_below"]
+    return Shortlist(_sectioned(cars, lower), left_out, _sectioned(not_graded, lower))

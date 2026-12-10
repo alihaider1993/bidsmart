@@ -45,13 +45,14 @@ def test_each_status_is_reported(tmp_path):
     past = (TODAY - timedelta(days=1)).strftime("%d/%m/%Y")
     path = export(
         tmp_path, {"Reg No.": "SCORED"}, {"Reg No.": "DROPPED", "VCar": "Yes CAT S"},
-        {"Reg No.": "UNKNOWN", "Vehicle Grade": ""}, {"Reg No.": "PAST", "Event date": past})
+        {"Reg No.": "UNKNOWN", "Odometer": ""}, {"Reg No.": "NOGRADE", "Vehicle Grade": ""},
+        {"Reg No.": "PAST", "Event date": past})
 
     results = run(path)
 
-    assert [r.status for r in results] == ["scored", "dropped", "unverified", "filtered"]
+    assert [r.status for r in results] == ["scored", "dropped", "unverified", "ungraded", "filtered"]
     assert results[0].score is not None
-    assert all(r.reasons for r in results[1:])
+    assert all(r.reasons for r in results if r.status in ("dropped", "unverified", "filtered"))
 
 
 def test_filtered_cars_are_not_looked_up(tmp_path):

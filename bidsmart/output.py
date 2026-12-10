@@ -26,6 +26,7 @@ NOTES = [
     "Selling price = AutoTrader asking price less the discount. It is an estimate.",
     "Repairs are a fixed amount by Manheim grade, not an inspection.",
     "Price confidence is Low when fewer than 5 similar adverts were found.",
+    "Not graded: Manheim gave no grade, so repairs are assumed. Check each car before bidding.",
 ]
 
 
@@ -34,6 +35,7 @@ def write_excel(
 ) -> None:
     book = Workbook()
     _shortlist_sheet(book.active, shortlist.cars)
+    _bid_sheet(book.create_sheet("Not graded"), shortlist.not_graded)
     _table(book.create_sheet("Not shortlisted"),
            CAR_HEADINGS + ["Why", "Selling price"],
            [_car(line.result) + [line.note, line.bid.selling if line.bid else None]
@@ -60,18 +62,28 @@ def _shortlist_sheet(sheet, lines: list[Line]) -> None:
         _append(sheet, [title])
         sheet.cell(sheet.max_row, 1).font = Font(bold=True)
         for line in section:
-            _append(sheet, _shortlist_row(line))
-            for column, heading in enumerate(SHORTLIST_HEADINGS, start=1):
-                if heading in MONEY_HEADINGS:
-                    sheet.cell(sheet.max_row, column).number_format = "£#,##0"
-            sheet.cell(sheet.max_row, SHORTLIST_HEADINGS.index("Max bid") + 1).font = Font(bold=True)
+            _bid_row(sheet, line)
+
+
+def _bid_sheet(sheet, lines: list[Line]) -> None:
+    _table(sheet, SHORTLIST_HEADINGS, [])
+    for line in lines:
+        _bid_row(sheet, line)
+
+
+def _bid_row(sheet, line: Line) -> None:
+    _append(sheet, _shortlist_row(line))
+    for column, heading in enumerate(SHORTLIST_HEADINGS, start=1):
+        if heading in MONEY_HEADINGS:
+            sheet.cell(sheet.max_row, column).number_format = "£#,##0"
+    sheet.cell(sheet.max_row, SHORTLIST_HEADINGS.index("Max bid") + 1).font = Font(bold=True)
 
 
 def _shortlist_row(line: Line) -> list:
     result, car, price, bid = line.result, line.result.car, line.price, line.bid
     return _car(result) + [
         bid.max_bid, bid.selling, price.low, price.median, price.high, price.matches,
-        "Typed in" if not price.matches else "Low" if price.low_confidence else "OK", result.score, car.grade, car.vat,
+        "Typed in" if not price.matches else "Low" if price.low_confidence else "OK", result.score, car.grade or "Not graded", car.vat,
         bid.profit, bid.buyer_fee, bid.repairs, bid.transport, bid.preparation,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]

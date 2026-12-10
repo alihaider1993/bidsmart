@@ -72,3 +72,13 @@ def test_default_shortlist_settings():
     assert RULES["shortlist_defaults"] == {
         "min_age": 6, "older_group_age": 10,
         "max_selling_price": 10000, "lower_section_below": 5000}
+
+
+def test_ungraded_cars_are_ranked_separately():
+    results = [Result(make_car(reg="GRADED"), "scored", 100),
+               Result(make_car(reg="LOW", grade=None), "ungraded", 80),
+               Result(make_car(reg="HIGH", grade=None), "ungraded", 100)]
+
+    ranked = rank(results, TODAY, older_age=10, status="ungraded")
+
+    assert [r.car.reg for r in ranked] == ["HIGH", "LOW"]

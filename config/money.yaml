@@ -26,3 +26,9 @@ settings:
 # Each band is [selling price from, amount].
 profit_bands: [[0, 500], [5000, 800], [10000, 1200], [20000, 2000]]
 buyer_fee_bands: [[0, 300], [5000, 400], [15001, 500]]
+
+# Cars Manheim has not graded: listed separately for the customer to review.
+ungraded:
+  as_grade: 4        # repairs are assumed to be this grade's amount
+  size: 10           # most cars in that list
+  max_searches: 15   # AutoTrader searches for them, on top of the main 40

@@ -31,7 +31,7 @@ def rows(sheet):
 def test_has_the_expected_sheets(tmp_path):
     book = write(tmp_path)
 
-    assert book.sheetnames == ["Shortlist", "Not shortlisted", "Unverified", "Dropped", "Notes"]
+    assert book.sheetnames == ["Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped", "Notes"]
 
 
 def test_shortlist_has_two_sections_and_the_bid(tmp_path):
@@ -82,3 +82,15 @@ def test_typed_price_is_marked_as_typed_in(tmp_path):
     sheet = rows(write(tmp_path, cars=[typed])["Shortlist"])
 
     assert dict(zip(sheet[0], sheet[2]))["Price confidence"] == "Typed in"
+
+
+def test_ungraded_cars_have_their_own_sheet_marked_not_graded(tmp_path):
+    path = tmp_path / "shortlist.xlsx"
+    write_excel(Shortlist([], [], [line("U", grade=None)]), [], [], path)
+
+    book = openpyxl.load_workbook(path)
+
+    sheet = rows(book["Not graded"])
+    row = dict(zip(sheet[0], sheet[1]))
+    assert (row["Reg"], row["Grade"], row["Max bid"]) == ("U", "Not graded", 2320)
+    assert "U" not in [r[0] for r in rows(book["Shortlist"])]

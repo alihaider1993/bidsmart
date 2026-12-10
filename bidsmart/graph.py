@@ -20,7 +20,7 @@ from bidsmart.scorer import load_rules, score_car
 @dataclass(frozen=True)
 class Result:
     car: Car
-    status: Literal["filtered", "scored", "dropped", "unverified"]
+    status: Literal["filtered", "scored", "ungraded", "dropped", "unverified"]
     score: int | None = None
     reasons: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)

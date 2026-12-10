@@ -15,7 +15,7 @@ from bidsmart.filters import Filters
 from bidsmart.graph import Result, run_pipeline
 from bidsmart.models import Car
 from bidsmart.money import Settings
-from bidsmart.shortlist import Shortlist, build_shortlist
+from bidsmart.shortlist import Shortlist, add_not_graded, build_shortlist
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "cache"
@@ -50,11 +50,12 @@ def check_export(
 
 def price_cars(
     ranked: list[Result],
+    ungraded: list[Result],
     settings: Settings,
     rules: dict,
     on_search: Callable[[int, Car], None] | None = None,
 ) -> tuple[Shortlist, bool]:
-    """The shortlist, and whether AutoTrader blocked us.
+    """The shortlist and not-graded list, and whether AutoTrader blocked us.
 
     The browser runs on its own thread, away from the page's event loop.
     on_search is called on the caller's thread.
@@ -71,6 +72,8 @@ def price_cars(
             return browser_thread.submit(session.price, car).result()
 
         try:
-            return build_shortlist(ranked, price, settings, rules), session.blocked
+            shortlist = build_shortlist(ranked, price, settings, rules)
+            shortlist = add_not_graded(shortlist, ungraded, price, settings, rules)
+            return shortlist, session.blocked
         finally:
             browser_thread.submit(session.__exit__, None, None, None).result()
