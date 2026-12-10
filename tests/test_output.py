@@ -112,6 +112,25 @@ def test_unpriced_ungraded_car_has_a_blank_selling_price_and_a_note(tmp_path):
     assert row["Note"] == "Price missing: none"
 
 
+def test_every_car_list_has_mot_advisories_right_after_mot_fails(tmp_path):
+    history = (MotTest(date(2025, 3, 4), True, 50_000, (),
+                       defects=(("ADVISORY", "Front Brake pad(s) wearing thin (1.1.13)"),)),)
+    car = line("A")
+    car = replace(car, result=replace(car.result, mot=history))
+    left = Line(Result(make_car(reg="L"), "scored", 100, mot=history), repairs=100, note="Over")
+    drop = Result(make_car(reg="D"), "dropped", reasons=["Write-off"], mot=history)
+    path = tmp_path / "shortlist.xlsx"
+    write_excel(Shortlist([car], [left], [car]), [drop], [drop], path)
+
+    book = openpyxl.load_workbook(path)
+
+    for name in ("Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped"):
+        sheet = rows(book[name])
+        at = sheet[0].index("MOT fails")
+        assert sheet[0][at + 1] == "MOT advisories", name
+        assert sheet[2 if name == "Shortlist" else 1][at + 1] == "2025: Brake pads wearing thin", name
+
+
 def test_every_car_list_has_a_column_of_mot_fails(tmp_path):
     history = (MotTest(date(2025, 3, 4), False, 50_000, (),
                        defects=(("MAJOR", "Nearside Headlamp aim too high (4.1.2 (a))"),)),)

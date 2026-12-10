@@ -3,7 +3,8 @@ from datetime import date
 import pytest
 
 from bidsmart.dvsa import MotTest
-from bidsmart.motfails import WORDING, fail_summary, short_fault
+from bidsmart.motfails import (
+    ADVISORY_WORDING, WORDING, advisory_summary, fail_summary, short_advisory, short_fault)
 
 
 def mot(year, *defects, month=3):
@@ -58,3 +59,35 @@ def test_only_fails_are_listed_one_line_per_year_newest_first_without_repeats():
 def test_says_when_there_are_no_fails_or_no_history():
     assert fail_summary((mot(2025, ("ADVISORY", "Tyre worn")),)) == "None"
     assert fail_summary(()) == "No MOT history"
+
+
+@pytest.mark.parametrize("text, short", [
+    ("Nearside Front Tyre worn close to legal limit/worn on edge  (5.2.3 (e))", "Tyre close to legal limit"),
+    ("Front Brake disc worn, pitted or scored, but not seriously weakened (1.1.14 (a) (ii))",
+     "Brake disc worn or pitted"),
+    ("Front Brake pad(s) wearing thin (1.1.13 (a) (ii))", "Brake pads wearing thin"),
+    ("Offside Rear Tyre slightly damaged/cracking or perishing (5.2.3 (d) (ii))", "Tyre cracked or damaged"),
+    ("Rear Brake pipe corroded, covered in grease or other material (1.1.11 (c))", "Brake pipe corroding"),
+    ("Nearside Front Coil spring corroded (5.3.1 (b) (i))", "Suspension spring corroded"),
+    ("Windscreen damaged but not adversely affecting driver's view (3.2 (a) (i))", "Windscreen slightly damaged"),
+    ("Oil leak, but not excessive (8.4.1 (a) (i))", "Slight oil leak"),
+])
+def test_common_advisories_become_a_short_phrase(text, short):
+    assert short_advisory(text) == short
+
+
+def test_every_advisory_phrase_is_five_words_or_fewer():
+    assert all(len(short.split()) <= 5 for _, short in ADVISORY_WORDING)
+
+
+def test_advisories_and_minor_faults_are_listed_by_year_without_non_fault_notes():
+    history = (
+        mot(2024, ("ADVISORY", "Front Brake pad(s) wearing thin (1.1.13 (a) (ii))")),
+        mot(2025, ("MINOR", "Oil leak, but not excessive (8.4.1 (a) (i))"),
+            ("ADVISORY", "Child Seat fitted not allowing full inspection of adult belt"),
+            ("MAJOR", "Nearside Headlamp aim too high (4.1.2 (a))")),
+    )
+
+    assert advisory_summary(history) == "2025: Slight oil leak\n2024: Brake pads wearing thin"
+    assert advisory_summary((mot(2025),)) == "None"
+    assert advisory_summary(()) == "No MOT history"

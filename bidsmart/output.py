@@ -7,13 +7,13 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from bidsmart.graph import Result
-from bidsmart.motfails import fail_summary
+from bidsmart.motfails import advisory_summary, fail_summary
 from bidsmart.ranking import load_money_rules
 from bidsmart.shortlist import Line, Shortlist
 
 CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
-    "Max bid", "Selling price", "MOT fails", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Max bid", "Selling price", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
     "Repairs (by grade)", "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
@@ -38,13 +38,13 @@ def write_excel(
     _shortlist_sheet(book.active, shortlist.cars)
     _bid_sheet(book.create_sheet("Not graded"), shortlist.not_graded)
     _table(book.create_sheet("Not shortlisted"),
-           CAR_HEADINGS + ["Why", "Selling price", "MOT fails"],
+           CAR_HEADINGS + ["Why", "Selling price", "MOT fails", "MOT advisories"],
            [_car(line.result) + [line.note, line.bid.selling if line.bid else None,
-                                 fail_summary(line.result.mot)]
+                                 *_mot(line.result)]
             for line in shortlist.left_out])
     for title, results in (("Unverified", unverified), ("Dropped", dropped)):
-        _table(book.create_sheet(title), CAR_HEADINGS + ["Why", "MOT fails"],
-               [_car(result) + ["; ".join(result.reasons), fail_summary(result.mot)]
+        _table(book.create_sheet(title), CAR_HEADINGS + ["Why", "MOT fails", "MOT advisories"],
+               [_car(result) + ["; ".join(result.reasons), *_mot(result)]
                 for result in results])
     notes = book.create_sheet("Notes")
     for text in NOTES:
@@ -90,7 +90,7 @@ def _shortlist_row(line: Line) -> list:
     if priced:
         confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return _car(result) + [
-        bid.max_bid if bid else None, bid.selling if bid else None, fail_summary(result.mot),
+        bid.max_bid if bid else None, bid.selling if bid else None, *_mot(result),
         price.low if priced else None, price.median if priced else None,
         price.high if priced else None, price.matches if priced else None,
         confidence, line.note, result.score, car.grade or "Not graded", car.vat,
@@ -98,6 +98,11 @@ def _shortlist_row(line: Line) -> list:
         bid.transport if bid else None, bid.preparation if bid else None,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]
+
+
+def _mot(result: Result) -> list[str]:
+    """The "MOT fails" and "MOT advisories" cells."""
+    return [fail_summary(result.mot), advisory_summary(result.mot)]
 
 
 def _car(result: Result) -> list:
@@ -112,7 +117,7 @@ def _table(sheet, headings: list[str], rows: list[list]) -> None:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "B2"
     for number, heading in enumerate(headings, start=1):
-        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check", "MOT fails")
+        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check", "MOT fails", "MOT advisories")
         sheet.column_dimensions[get_column_letter(number)].width = 40 if wide else 14
     for row in rows:
         _append(sheet, row)
