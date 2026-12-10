@@ -48,7 +48,7 @@ def test_each_status_is_reported(tmp_path):
         {"Reg No.": "UNKNOWN", "Odometer": ""}, {"Reg No.": "NOGRADE", "Vehicle Grade": ""},
         {"Reg No.": "PAST", "Event date": past})
 
-    results = run(path)
+    results = run(path, dvsa=lambda reg: make_dvsa(ok=False, tests=[]) if reg == "UNKNOWN" else make_dvsa())
 
     assert [r.status for r in results] == ["scored", "dropped", "unverified", "ungraded", "filtered"]
     assert results[0].score is not None

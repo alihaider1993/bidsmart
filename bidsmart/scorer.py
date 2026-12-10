@@ -33,12 +33,12 @@ def load_rules(path: Path = RULES_PATH) -> dict:
 
 
 def use_mot_mileage(car: Car, dvla: DvlaResult, dvsa: DvsaResult) -> tuple[Car, list[str]]:
-    """With no grade or odometer listed, DVLA and DVSA are taken as the checked readings.
+    """With no odometer listed, DVLA and DVSA are taken as the checked readings.
 
     Returns the car with the last MOT mileage, and a note saying so. Otherwise unchanged.
     """
     readings = [test for test in dvsa.tests if test.miles is not None]
-    if car.grade is not None or car.odometer_miles is not None:
+    if car.odometer_miles is not None:
         return car, []
     if not (dvla.ok and dvsa.ok and readings):
         return car, []
