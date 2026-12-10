@@ -213,3 +213,21 @@ def test_notes_explain_miles_taken_from_the_mot(tmp_path):
     book = write(tmp_path)
 
     assert any("MOT reading" in str(cell.value) for cell in book["Notes"]["A"])
+
+
+def test_every_car_list_shows_keepers_after_miles(tmp_path):
+    car = line("A")
+    car = replace(car, result=replace(car.result, car=make_car(reg="A", keepers=3)))
+    left = Line(Result(make_car(reg="L", keepers=1), "scored", 100), note="Over")
+    drop = Result(make_car(reg="D", keepers=None), "dropped", reasons=["Write-off"])
+    path = tmp_path / "shortlist.xlsx"
+    write_excel(Shortlist([car], [left], [car]), [drop], [drop], path)
+
+    book = openpyxl.load_workbook(path)
+
+    expected = {"Shortlist": (2, 3), "Not graded": (1, 3), "Not shortlisted": (1, 1),
+                "Unverified": (1, None), "Dropped": (1, None)}
+    for name, (row, keepers) in expected.items():
+        sheet = rows(book[name])
+        at = sheet[0].index("Miles") + 1
+        assert (sheet[0][at], sheet[row][at]) == ("Keepers", keepers), name

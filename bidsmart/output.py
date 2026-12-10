@@ -13,7 +13,7 @@ from bidsmart.motfails import advisory_summary, fail_summary
 from bidsmart.ranking import load_money_rules
 from bidsmart.shortlist import Line, Shortlist
 
-CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles"]
+CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles", "Keepers"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
     "Grade", "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "VAT", "Profit", "Buyer fee",
@@ -24,7 +24,7 @@ MONEY_HEADINGS = {
     "Profit", "Buyer fee", "Transport", "Preparation"}
 # Column widths in characters; anything longer wraps. Unlisted columns get 9.
 WIDTHS = {
-    "Reg": 10, "Make": 11, "Model": 13, "Derivative": 24, "Gearbox": 10, "Year": 6, "Miles": 8,
+    "Reg": 10, "Make": 11, "Model": 13, "Derivative": 24, "Gearbox": 10, "Year": 6, "Miles": 8, "Keepers": 8,
     "Max bid": 9, "MOT expiry": 11, "MOT fails": 34, "MOT advisories": 70, "Why": 30, "Note": 24,
     "Points off": 30, "Check": 22, "AutoTrader median": 11, "Price confidence": 11,
     "Grade": 11, "VAT": 11, "Score": 6, "Lot": 6, "Colour": 9, "Location": 13,
@@ -122,7 +122,7 @@ def _mot(result: Result) -> list:
 def _car(result: Result) -> list:
     car = result.car
     return [car.reg, car.make, car.model, car.derivative, car.gearbox, car.reg_date.year,
-            car.odometer_miles]
+            car.odometer_miles, car.keepers]
 
 
 def _table(sheet, headings: list[str], rows: list[list]) -> None:

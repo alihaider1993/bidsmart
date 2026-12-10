@@ -126,3 +126,11 @@ def test_changed_money_values_are_saved(monkeypatch):
 
     assert settings_store.load_settings(settings_store.SETTINGS_PATH).transport == 260
     assert page().number_input(key="transport").value == 260
+
+
+def test_every_table_shows_keepers(monkeypatch):
+    fake_run(monkeypatch)
+
+    app = build(upload(page()))
+
+    assert all("Keepers" in table.value.columns for table in app.dataframe)
