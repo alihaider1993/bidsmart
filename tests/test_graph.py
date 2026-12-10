@@ -125,3 +125,12 @@ def test_each_checked_car_keeps_its_mot_history(tmp_path):
     (result,) = run(export(tmp_path, {"Reg No.": "SCORED"}))
 
     assert result.mot == make_dvsa().tests
+
+
+def test_blank_grade_and_odometer_are_checked_using_the_mot_mileage(tmp_path):
+    path = export(tmp_path, {"Reg No.": "BLANK", "Vehicle Grade": "", "Odometer": ""})
+
+    (result,) = run(path)
+
+    assert (result.status, result.car.odometer_miles) == ("ungraded", 59_000)
+    assert "Miles are from the MOT on 20/09/2026, not the listing" in result.flags

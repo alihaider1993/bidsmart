@@ -4,7 +4,7 @@ A car whose only gap is the Manheim grade is scored but kept apart as "ungraded"
 """
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
@@ -30,6 +30,21 @@ class Assessment:
 
 def load_rules(path: Path = RULES_PATH) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def use_mot_mileage(car: Car, dvla: DvlaResult, dvsa: DvsaResult) -> tuple[Car, list[str]]:
+    """With no grade or odometer listed, DVLA and DVSA are taken as the checked readings.
+
+    Returns the car with the last MOT mileage, and a note saying so. Otherwise unchanged.
+    """
+    readings = [test for test in dvsa.tests if test.miles is not None]
+    if car.grade is not None or car.odometer_miles is not None:
+        return car, []
+    if not (dvla.ok and dvsa.ok and readings):
+        return car, []
+    latest = readings[-1]
+    return (replace(car, odometer_miles=latest.miles),
+            [f"Miles are from the MOT on {latest.date:%d/%m/%Y}, not the listing"])
 
 
 def score_car(car: Car, dvla: DvlaResult, dvsa: DvsaResult, today: date, rules: dict) -> Assessment:

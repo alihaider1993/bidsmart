@@ -14,7 +14,7 @@ from bidsmart.dvsa import DvsaAuthError, DvsaResult, MotTest
 from bidsmart.filters import Filters, exclusion_reason
 from bidsmart.loader import load_export
 from bidsmart.models import Car
-from bidsmart.scorer import load_rules, score_car
+from bidsmart.scorer import load_rules, score_car, use_mot_mileage
 
 
 @dataclass(frozen=True)
@@ -73,9 +73,10 @@ def run_pipeline(
         car = state["car"]
         registration = _safely(dvla, car.reg, DvlaResult, "DVLA check failed")
         history = _safely(dvsa, car.reg, DvsaResult, "MOT history check failed")
+        car, notes = use_mot_mileage(car, registration, history)
         assessment = score_car(car, registration, history, today, rules)
         result = Result(car, assessment.status, assessment.score,
-                        assessment.reasons, assessment.flags, history.tests)
+                        assessment.reasons, notes + assessment.flags, history.tests)
         return {"results": [(state["position"], result)]}
 
     builder = StateGraph(State)

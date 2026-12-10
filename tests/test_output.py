@@ -200,3 +200,9 @@ def test_every_car_list_has_mot_expiry_right_before_mot_fails(tmp_path):
         assert sheet.cell(1, column).value == "MOT expiry", name
         assert (cell.value.date() if cell.value else None) == expiry, name
         assert expiry is None or cell.number_format == "dd/mm/yyyy", name
+
+
+def test_notes_explain_miles_taken_from_the_mot(tmp_path):
+    book = write(tmp_path)
+
+    assert any("MOT reading" in str(cell.value) for cell in book["Notes"]["A"])

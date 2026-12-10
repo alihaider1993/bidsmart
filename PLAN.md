@@ -61,7 +61,7 @@ Convert units before comparing mileages, and show the readings behind any drop.
 
 **Flagged (shown, no drop):** DVLA colour differs from listing; V5 not held by Manheim.
 
-**Not graded (own list for the customer to review):** no Manheim grade but otherwise checked. Marked "Not graded". Every one is searched, a second time if no price comes back, and every one is listed; unpriced ones have no selling price or max bid. These searches are on top of the main 40.
+**Not graded (own list for the customer to review):** no Manheim grade but otherwise checked. Marked "Not graded". Every one is searched, a second time if no price comes back, and every one is listed; unpriced ones have no selling price or max bid. These searches are on top of the main 40. When the listing also has no odometer, but DVLA and DVSA both answer and the MOT history has a mileage, the last MOT reading is used and noted (owner's rule, 2026-12-10); such a car is no longer unverified.
 
 **Unverified (separate list, never ranked with checked cars):** no odometer, or a DVLA/DVSA lookup that failed. A car under 3 years old with no MOT history is not a failed lookup.
 

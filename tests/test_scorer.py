@@ -3,8 +3,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from bidsmart.scorer import load_rules, score_car
-from tests.factories import TODAY, make_car, make_dvla, make_dvsa, make_mot as mot, yearly_tests
+from bidsmart.scorer import load_rules, score_car, use_mot_mileage
+from tests.factories import TODAY, make_car, make_dvla, make_dvsa, make_mot, make_mot as mot, yearly_tests
 
 RULES = load_rules()
 
@@ -267,3 +267,35 @@ def test_mot_renewed_since_the_export_is_not_counted_as_due():
     result = assess(car=make_car(mot_expiry=date(2026, 12, 20)), dvsa=make_dvsa(tests))
 
     assert not any(reason.startswith(("MOT due", "MOT expired")) for reason in result.reasons)
+
+
+def blank(**changes):
+    return make_car(grade=None, odometer_miles=None, **changes)
+
+
+def test_no_grade_and_no_odometer_takes_the_miles_from_the_last_mot():
+    car, notes = use_mot_mileage(blank(), make_dvla(), make_dvsa())
+
+    assert car.odometer_miles == 59_000
+    assert notes == ["Miles are from the MOT on 20/09/2026, not the listing"]
+    assert assess(car=car).status == "ungraded"
+
+
+def test_a_later_mot_without_a_reading_is_passed_over():
+    tests = yearly_tests() + [make_mot(date(2026, 10, 1))]
+
+    car, _ = use_mot_mileage(blank(), make_dvla(), make_dvsa(tests))
+
+    assert car.odometer_miles == 59_000
+
+
+@pytest.mark.parametrize("car, dvla, dvsa", [
+    (make_car(odometer_miles=None), make_dvla(), make_dvsa()),          # graded: rule not asked for
+    (make_car(grade=None), make_dvla(), make_dvsa()),                   # listing has miles
+    (blank(), make_dvla(ok=False), make_dvsa()),                        # DVLA could not confirm
+    (blank(), make_dvla(), make_dvsa(ok=False, tests=[])),              # DVSA could not confirm
+    (blank(), make_dvla(), make_dvsa([])),                              # no MOT history
+    (blank(), make_dvla(), make_dvsa([make_mot(date(2026, 9, 20))])),   # history has no reading
+])
+def test_otherwise_the_listing_is_left_as_it_is(car, dvla, dvsa):
+    assert use_mot_mileage(car, dvla, dvsa) == (car, [])

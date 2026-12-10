@@ -38,6 +38,7 @@ NOTES = [
     "No repair cost is taken off. Inspect the car and allow for repairs yourself.",
     "Price confidence is Low when fewer than 5 similar adverts were found.",
     "Not graded: Manheim gave no grade. Check each car before bidding.",
+    "Where the listing had no odometer, Miles is the last MOT reading (see Check). The car has likely done more.",
 ]
 
 
