@@ -253,7 +253,8 @@ def test_points_add_up_with_a_reason_each():
 def test_car_with_only_the_grade_missing_is_ungraded_and_still_scored():
     result = assess(make_car(grade=None, keepers=4))
 
-    assert (result.status, result.score) == ("ungraded", 95)
+    assert (result.status, result.score) == ("ungraded", 80)
+    assert "Not graded: scored as grade 4 (-15)" in result.reasons
 
 
 def test_ungraded_car_with_no_mileage_stays_unverified_and_says_both():

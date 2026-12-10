@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 from bidsmart import run, settings as settings_store
 from bidsmart.autotrader import Price
 from bidsmart.graph import Result
-from bidsmart.shortlist import add_not_graded, build_shortlist
+from bidsmart.shortlist import build_shortlist
 from tests.factories import make_car
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -74,16 +74,16 @@ def fake_run(monkeypatch):
     results = [Result(make_car(reg=reg, vat="Margin"), "scored", 100) for reg in ("GOOD", "NOPRICE")]
     results.append(Result(make_car(reg="DROPPED"), "dropped", reasons=["Write-off marker"]))
     results.append(Result(make_car(reg="NOGRADE", grade=None, vat="Margin"), "ungraded", 100))
-    found_ungraded = Price(ok=True, low=7900, median=8000, high=8100, matches=5)
+    results.append(Result(make_car(reg="BLANK", grade=None, vat="Margin"), "ungraded", 100))
     found = {"GOOD": Price(ok=True, low=7900, median=8000, high=8100, matches=5),
-             "NOPRICE": Price(ok=False, error="No similar cars")}
+             "NOPRICE": Price(ok=False, error="No similar cars"),
+             "BLANK": Price(ok=False, error="No similar cars")}
     monkeypatch.setattr(run, "check_export", lambda *args, **kwargs: results)
-    found["NOGRADE"] = found_ungraded
+    found["NOGRADE"] = found["GOOD"]
 
-    def price_cars(ranked, ungraded, settings, rules, on_search=None):
+    def price_cars(ranked, settings, rules, on_search=None):
         price = lambda car: found[car.reg]
-        shortlist = build_shortlist(ranked, price, settings, rules)
-        return add_not_graded(shortlist, ungraded, price, price, settings, rules), False
+        return build_shortlist(ranked, price, price, settings, rules), False
 
     monkeypatch.setattr(run, "price_cars", price_cars)
 
@@ -97,7 +97,7 @@ def test_shortlist_is_shown_with_download_and_dropped_cars(monkeypatch):
 
     app = build(upload(page()))
 
-    assert regs(app) == [["GOOD"], ["NOGRADE"], ["NOPRICE"], ["DROPPED"]]
+    assert regs(app) == [["GOOD", "NOGRADE"], ["BLANK"], ["NOPRICE"], ["DROPPED"]]
     assert app.get("download_button")
 
 
@@ -110,7 +110,7 @@ def test_typed_price_adds_the_car_to_the_shortlist(monkeypatch):
     app.button(key="use_price").click().run()
 
     assert not app.exception
-    assert regs(app) == [["NOPRICE"], ["GOOD"], ["NOGRADE"], ["DROPPED"]]
+    assert regs(app) == [["NOPRICE"], ["GOOD", "NOGRADE"], ["BLANK"], ["DROPPED"]]
 
 
 def test_changed_money_values_are_saved(monkeypatch):

@@ -6,6 +6,8 @@ mileage_tolerance: 1000
 grade_points:
   4: 15
   5: 25
+# A car Manheim has not graded takes this grade's points.
+ungraded_as_grade: 4
 
 # Fails put right at the test station do not count.
 mot_fails:

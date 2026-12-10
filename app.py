@@ -83,11 +83,9 @@ def build_shortlist(upload, filters: Filters, saved, slot) -> None:
             path = Path(folder) / "export.xlsx"
             path.write_bytes(upload.getvalue())
             results = run.check_export(path, filters, date.today(), on_progress=checked)
-        ranked, ungraded = (
-            rank(results, date.today(), DEFAULTS["older_group_age"], status)
-            for status in ("scored", "ungraded"))
-        most_searches = 40 + 2 * len(ungraded)
-        shortlist, blocked = run.price_cars(ranked, ungraded, saved, RULES, searching)
+        ranked = rank(results, date.today(), DEFAULTS["older_group_age"])
+        most_searches = 40 + 2 * sum(result.status == "ungraded" for result in ranked)
+        shortlist, blocked = run.price_cars(ranked, saved, RULES, searching)
     except (NotAManheimExport, DvlaAuthError, DvsaAuthError) as error:
         bar.empty()
         st.error(str(error))
@@ -108,10 +106,11 @@ def shortlist_row(line: Line) -> dict:
     if price is not None and price.ok:
         confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return {
-        **car_row(car), "Max bid": bid.max_bid if bid else None,
+        **car_row(car), "Grade": str(car.grade or "Not graded"),
+        "Max bid": bid.max_bid if bid else None,
         "Selling price": bid.selling if bid else None,
         "Price confidence": confidence, "Score": line.result.score,
-        "Grade": car.grade or "Not graded", "VAT": car.vat,
+        "VAT": car.vat,
         "Lot": car.lot_no, "Location": car.location,
         "Check": "; ".join(line.result.reasons + line.result.flags),
     }
@@ -137,8 +136,8 @@ def show(built: dict, saved) -> None:
     st.markdown(f"**Selling at £{lower:,} and over**")
     table([shortlist_row(line) for line in shortlist.cars if line.bid.selling >= lower])
 
-    st.subheader(f"Not graded: review before bidding ({len(shortlist.not_graded)})")
-    st.caption("Manheim gave no grade. Look at each of these before bidding.")
+    st.subheader(f"Other cars with no grade ({len(shortlist.not_graded)})")
+    st.caption("Not on the shortlist. Manheim gave no grade, so look at each before bidding.")
     table([{"Reg": line.result.car.reg, "Note": line.note, **shortlist_row(line)}
            for line in shortlist.not_graded])
 

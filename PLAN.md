@@ -39,7 +39,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 6. AutoTrader search in rank order.
 7. Calculate max bids, apply the max bid limit, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
 
-If the bid limit or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
+The 20 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 20 such cheaper cars are found, up to 40 graded searches in a run **(builder's call)**.
 
 ## Excel export
 - Row 1 is a notice; headers are rows 2-3 ("Number Of" over "Keys").
@@ -62,7 +62,7 @@ Convert units before comparing mileages, and show the readings behind any drop.
 
 **Flagged (shown, no drop):** DVLA colour differs from listing; V5 not held by Manheim.
 
-**Not graded (own list for the customer to review):** no Manheim grade but otherwise checked. Marked "Not graded". Every one is searched, a second time if no price comes back, and every one is listed; unpriced ones have no selling price or max bid. These searches are on top of the main 40. 
+**Not graded (owner's change, 2026-12-10):** no Manheim grade but otherwise checked. Scored with the grade 4 points **(builder's call)** and ranked with the graded cars, so they can take shortlist places, marked "Not graded". Every one is searched, a second time if no price comes back. Those without a place are all listed on their own sheet; unpriced ones have no selling price or max bid.
 
 **No odometer in the listing (graded or not):** when DVLA and DVSA both answer and the MOT history has a mileage, the last MOT reading is used and noted (owner's rule, 2026-12-10); such a car is not unverified.
 

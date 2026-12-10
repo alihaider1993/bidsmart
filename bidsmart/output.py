@@ -15,8 +15,8 @@ from bidsmart.shortlist import Line, Shortlist
 
 CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
-    "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
-    "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
+    "Grade", "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
+    "Adverts used", "Price confidence", "Note", "Score", "VAT", "Profit", "Buyer fee",
     "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
 MONEY_HEADINGS = {
@@ -37,7 +37,9 @@ NOTES = [
     "Selling price = AutoTrader asking price less the discount. It is an estimate.",
     "No repair cost is taken off. Inspect the car and allow for repairs yourself.",
     "Price confidence is Low when fewer than 5 similar adverts were found.",
-    "Not graded: Manheim gave no grade. Check each car before bidding.",
+    "The shortlist gives places to cars selling under the lower price first, then to the rest.",
+    "Not graded: Manheim gave no grade. Such cars can be on the shortlist; check each before bidding.",
+    "The Not graded sheet holds the ones without a place on the shortlist.",
     "Where the listing had no odometer, Miles is the last MOT reading (see Check). The car has likely done more.",
 ]
 
@@ -101,10 +103,10 @@ def _shortlist_row(line: Line) -> list:
     if priced:
         confidence = "Typed in" if not price.matches else "Low" if price.low_confidence else "OK"
     return _car(result) + [
-        bid.max_bid if bid else None, bid.selling if bid else None, *_mot(result),
+        car.grade or "Not graded", bid.max_bid if bid else None, bid.selling if bid else None, *_mot(result),
         price.low if priced else None, price.median if priced else None,
         price.high if priced else None, price.matches if priced else None,
-        confidence, line.note, result.score, car.grade or "Not graded", car.vat,
+        confidence, line.note, result.score, car.vat,
         bid.profit if bid else None, bid.buyer_fee if bid else None,
         bid.transport if bid else None, bid.preparation if bid else None,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,

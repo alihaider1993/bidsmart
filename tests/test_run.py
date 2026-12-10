@@ -33,12 +33,11 @@ def test_browser_work_stays_on_one_other_thread_and_progress_on_ours(monkeypatch
     monkeypatch.setattr(run, "PriceSession", FakeSession)
     ranked = [Result(make_car(reg=reg, vat="Margin"), "scored", 100) for reg in ("A", "B")]
 
-    ungraded = [Result(make_car(reg="U", grade=None, vat="Margin"), "ungraded", 100)]
+    ranked.append(Result(make_car(reg="U", grade=None, vat="Margin"), "ungraded", 100))
 
-    shortlist, blocked = run.price_cars(
-        ranked, ungraded, default_settings(RULES), RULES, on_search)
+    shortlist, blocked = run.price_cars(ranked, default_settings(RULES), RULES, on_search)
 
-    assert (len(shortlist.cars), len(shortlist.not_graded), blocked) == (2, 1, False)
+    assert (len(shortlist.cars), len(shortlist.not_graded), blocked) == (3, 0, False)
     assert searched == [(1, "A"), (2, "B"), (3, "U")]
     assert len(browser_threads) == 1 and threading.current_thread() not in browser_threads
     assert progress_threads == {threading.current_thread()}

@@ -86,6 +86,13 @@ def test_typed_price_is_marked_as_typed_in(tmp_path):
     assert dict(zip(sheet[0], sheet[2]))["Price confidence"] == "Typed in"
 
 
+def test_grade_is_shown_just_before_the_max_bid(tmp_path):
+    sheet = rows(write(tmp_path, cars=[line("U", grade=None)])["Shortlist"])
+
+    at = sheet[0].index("Max bid")
+    assert (sheet[0][at - 1], sheet[2][at - 1]) == ("Grade", "Not graded")
+
+
 def test_ungraded_cars_have_their_own_sheet_marked_not_graded(tmp_path):
     path = tmp_path / "shortlist.xlsx"
     write_excel(Shortlist([], [], [line("U", grade=None)]), [], [], path)

@@ -2,7 +2,7 @@ from bidsmart.autotrader import Price
 from bidsmart.graph import Result
 from bidsmart.money import default_settings
 from bidsmart.ranking import load_money_rules
-from bidsmart.shortlist import add_not_graded, apply_typed_price, build_shortlist, reprice
+from bidsmart.shortlist import apply_typed_price, build_shortlist, reprice
 from tests.factories import make_car
 
 RULES = load_money_rules()
@@ -29,8 +29,8 @@ class Prices:
         return price if isinstance(price, Price) else found(price)
 
 
-def build(results, prices, **limits):
-    return build_shortlist(results, prices, SETTINGS, RULES, **limits)
+def build(results, prices, again=None, **limits):
+    return build_shortlist(results, prices, again or prices, SETTINGS, RULES, **limits)
 
 
 def regs(lines):
@@ -45,8 +45,8 @@ def test_priced_car_gets_a_max_bid_with_nothing_taken_off_for_its_grade():
     assert line.bid.max_bid == 7600 - 1.2 * (800 + 400 + 200 + 300)
 
 
-def test_stops_when_the_shortlist_is_full():
-    prices = Prices()
+def test_stops_when_the_shortlist_is_full_of_cheaper_cars():
+    prices = Prices(default=4000)
 
     shortlist = build([result(f"R{n}") for n in range(10)], prices, size=3)
 
@@ -129,30 +129,66 @@ def test_typed_price_too_low_keeps_the_car_off_the_shortlist():
     assert "not worth bidding" in updated.left_out[0].note
 
 
+def test_keeps_searching_for_cheaper_cars_after_enough_dearer_ones():
+    prices = Prices(A=8000, B=9000, C=4000, D=3000)
+
+    shortlist = build([result(reg) for reg in "ABCDE"], prices, size=2)
+
+    assert regs(shortlist.cars) == ["C", "D"]
+    assert prices.searched == ["A", "B", "C", "D"]
+    assert regs(shortlist.left_out) == ["A", "B"]
+    assert shortlist.left_out[0].note == "Qualifies, but 2 others come first"
+
+
+def test_dearer_cars_fill_the_places_cheaper_ones_do_not():
+    shortlist = build([result(reg) for reg in "ABC"], Prices(A=8000, B=4000, C=9000), size=2)
+
+    assert regs(shortlist.cars) == ["B", "A"]
+    assert regs(shortlist.left_out) == ["C"]
+
+
 def ungraded(reg, **car):
-    return Result(make_car(reg=reg, **{"grade": None, "vat": "Margin", **car}), "ungraded", 100)
+    return Result(make_car(reg=reg, **{"grade": None, "vat": "Margin", **car}), "ungraded", 85)
 
 
 MISSING = Price(ok=False, error="No similar cars")
 
 
-def not_graded(results, first, second=None):
-    return add_not_graded(build([], first), results, first, second or first, SETTINGS, RULES)
+def test_not_graded_cars_compete_for_the_shortlist():
+    prices = Prices(G=8000, U=4000, V=9000)
+
+    shortlist = build([result("G"), ungraded("U"), ungraded("V")], prices, size=2)
+
+    assert regs(shortlist.cars) == ["U", "G"]
+    assert (regs(shortlist.not_graded), shortlist.left_out) == (["V"], [])
 
 
-def test_ungraded_cars_are_priced_in_their_own_list():
-    graded = build([result("A")], Prices())
+def test_not_graded_cars_are_all_searched_even_when_the_shortlist_is_full():
+    prices = Prices(default=4000)
 
-    shortlist = add_not_graded(graded, [ungraded("U")], Prices(), Prices(), SETTINGS, RULES)
+    shortlist = build([result("G"), result("H"), ungraded("U")], prices, size=1)
 
-    assert (regs(shortlist.cars), regs(shortlist.not_graded)) == (["A"], ["U"])
+    assert prices.searched == ["G", "U"]
+    assert (regs(shortlist.cars), regs(shortlist.not_graded)) == (["G"], ["U"])
+
+
+def test_the_search_limit_counts_graded_cars_only():
+    prices = Prices()
+
+    build([ungraded("U"), result("G"), ungraded("V"), result("H")], prices, max_searches=1)
+
+    assert prices.searched == ["U", "G", "V"]
+
+
+def aside(results, first, second=None):
+    """No shortlist places, to see how not-graded cars are listed."""
+    return build(results, first, second, size=0)
 
 
 def test_every_ungraded_car_is_searched_and_listed():
     prices = Prices()
-    cars = [ungraded(f"U{n}") for n in range(60)]
 
-    shortlist = not_graded(cars, prices)
+    shortlist = aside([ungraded(f"U{n}") for n in range(60)], prices)
 
     assert (len(shortlist.not_graded), len(prices.searched)) == (60, 60)
 
@@ -160,22 +196,22 @@ def test_every_ungraded_car_is_searched_and_listed():
 def test_ungraded_car_with_no_price_is_searched_a_second_time():
     first, second = Prices(default=MISSING), Prices()
 
-    shortlist = not_graded([ungraded("U")], first, second)
+    shortlist = build([ungraded("U")], first, second)
 
     assert (first.searched, second.searched) == (["U"], ["U"])
-    assert shortlist.not_graded[0].bid.selling == 7600
+    assert shortlist.cars[0].bid.selling == 7600
 
 
 def test_a_priced_car_is_not_searched_again():
     second = Prices()
 
-    not_graded([ungraded("U")], Prices(), second)
+    build([ungraded("U")], Prices(), second)
 
     assert second.searched == []
 
 
 def test_still_unpriced_car_stays_in_the_list_with_no_selling_price():
-    (line,) = not_graded([ungraded("U")], Prices(default=MISSING)).not_graded
+    (line,) = build([ungraded("U")], Prices(default=MISSING)).not_graded
 
     assert line.bid is None
     assert "No similar cars" in line.note
@@ -184,7 +220,7 @@ def test_still_unpriced_car_stays_in_the_list_with_no_selling_price():
 def test_dear_cheap_and_unknown_vat_cars_stay_listed_with_the_reason():
     cars = [ungraded("DEAR"), ungraded("CHEAP"), ungraded("NOVAT", vat=None), ungraded("OK")]
 
-    shortlist = not_graded(cars, Prices(DEAR=30_000, CHEAP=1500))
+    shortlist = aside(cars, Prices(DEAR=30_000, CHEAP=1500))
 
     assert regs(shortlist.not_graded) == ["OK", "DEAR", "CHEAP", "NOVAT"]
     assert shortlist.left_out == []
@@ -192,12 +228,22 @@ def test_dear_cheap_and_unknown_vat_cars_stay_listed_with_the_reason():
     assert "limit" in notes["DEAR"] and "VAT" in notes["NOVAT"] and notes["OK"] is None
 
 
-def test_typed_price_keeps_an_ungraded_car_in_its_own_list():
-    shortlist = not_graded([ungraded("U")], Prices(default=MISSING))
+def test_typed_price_keeps_an_unshortlisted_ungraded_car_in_its_own_list():
+    shortlist = build([ungraded("U")], Prices(default=MISSING))
 
     for typed in (6000, 1500):
         updated = apply_typed_price(shortlist, "U", typed, SETTINGS, RULES)
         assert (updated.cars, regs(updated.not_graded), updated.left_out) == ([], ["U"], [])
+
+
+def test_typed_price_on_a_shortlisted_ungraded_car():
+    shortlist = build([ungraded("U")], Prices())
+
+    kept = apply_typed_price(shortlist, "U", 6000, SETTINGS, RULES)
+    removed = apply_typed_price(shortlist, "U", 1500, SETTINGS, RULES)
+
+    assert (regs(kept.cars), kept.not_graded) == (["U"], [])
+    assert (removed.cars, regs(removed.not_graded)) == ([], ["U"])
 
 
 def test_limit_is_on_the_max_bid_not_the_selling_price():

@@ -55,8 +55,7 @@ def main() -> None:
         return
 
     settings = default_settings(rules)
-    ungraded = rank(results, date.today(), defaults["older_group_age"], "ungraded")
-    shortlist, blocked = run.price_cars(ranked, ungraded, settings, rules)
+    shortlist, blocked = run.price_cars(ranked, settings, rules)
     if blocked:
         print("AutoTrader blocked the searches.")
     path = run.ROOT / "output" / f"shortlist-{datetime.now():%Y-%m-%d-%H%M}.xlsx"
@@ -66,7 +65,7 @@ def main() -> None:
         car, bid = line.result.car, line.bid
         print(f"  {car.reg:8} {car.reg_date:%Y} {car.make} {car.model}: sells £{bid.selling:,}, "
               f"max bid £{bid.max_bid:,} ({car.vat}, {line.price.matches} adverts)")
-    print(f"Not graded, to review ({len(shortlist.not_graded)}):")
+    print(f"Other cars with no grade, to review ({len(shortlist.not_graded)}):")
     for line in shortlist.not_graded:
         car, bid = line.result.car, line.bid
         sells = f"sells £{bid.selling:,}" if bid else "no selling price"

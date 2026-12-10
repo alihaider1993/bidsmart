@@ -118,8 +118,10 @@ def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -
     found = []
     age = age_in_years(car, today)
 
-    if car.grade in rules["grade_points"]:
-        found.append((rules["grade_points"][car.grade], f"Grade {car.grade}"))
+    grade = car.grade or rules["ungraded_as_grade"]
+    if grade in rules["grade_points"]:
+        why = f"Grade {grade}" if car.grade else f"Not graded: scored as grade {grade}"
+        found.append((rules["grade_points"][grade], why))
 
     fail_rule = rules["mot_fails"]
     since = today - timedelta(days=round(fail_rule["years"] * 365.25))

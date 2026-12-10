@@ -62,11 +62,12 @@ def test_default_shortlist_settings():
         "max_bid_limit": 20000, "lower_section_below": 5000}
 
 
-def test_ungraded_cars_are_ranked_separately():
-    results = [Result(make_car(reg="GRADED"), "scored", 100),
-               Result(make_car(reg="LOW", grade=None), "ungraded", 80),
-               Result(make_car(reg="HIGH", grade=None), "ungraded", 100)]
+def test_graded_and_not_graded_cars_are_ranked_together():
+    results = [Result(make_car(reg="NONE", grade=None), "ungraded", 85),
+               Result(make_car(reg="FOUR", grade=4), "scored", 85),
+               Result(make_car(reg="BEST", grade=None), "ungraded", 90),
+               Result(make_car(reg="DROP"), "dropped")]
 
-    ranked = rank(results, TODAY, older_age=10, status="ungraded")
+    order = [r.car.reg for r in rank(results, TODAY, older_age=10)]
 
-    assert [r.car.reg for r in ranked] == ["HIGH", "LOW"]
+    assert order == ["BEST", "FOUR", "NONE"]  # on a tie, the graded car is first

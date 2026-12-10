@@ -20,7 +20,7 @@
 
 - Max bids are **estimates**. The VAT working has **not yet been confirmed by an accountant**.
 - Selling prices come from AutoTrader asking prices. "Low" confidence means fewer than 5 similar adverts.
-- **No repair cost is taken off** the max bid. Inspect the car and allow for repairs yourself. Cars with no grade are listed separately.
+- **No repair cost is taken off** the max bid. Inspect the car and allow for repairs yourself. Cars with no grade can be on the shortlist, marked "Not graded"; the rest of them are listed separately.
 - For a car with no odometer in the listing, **Miles is its last MOT reading**. Check the real mileage before bidding.
 - "Price missing" means AutoTrader gave no usable result. Type your own price, or build the shortlist again later.
 

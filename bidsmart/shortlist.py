@@ -1,4 +1,4 @@
-"""Price ranked cars until the shortlist is full."""
+"""Price ranked cars and choose the shortlist, cheaper cars first."""
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
@@ -20,55 +20,54 @@ class Line:
 class Shortlist:
     cars: list[Line]  # cheaper section first
     left_out: list[Line]  # looked at but not shortlisted, each with a note
-    not_graded: list[Line] = field(default_factory=list)  # for the customer to review
+    not_graded: list[Line] = field(default_factory=list)  # the rest without a grade, to review
 
 
 def build_shortlist(
     ranked: list[Result],
     price: Callable[[Car], Price],
+    again: Callable[[Car], Price],
     settings: Settings,
     rules: dict,
     size: int = 20,
     max_searches: int = 40,
 ) -> Shortlist:
-    cars, left_out, searches = [], [], 0
-    for result in ranked:
-        if len(cars) == size or searches == max_searches:
-            break
-        car = result.car
-        if car.vat not in VAT_MARKERS:
-            left_out.append(Line(result, note="VAT marker unknown: no max bid"))
-            continue
-        searches += 1
-        line = _priced(Line(result), price(car), settings, rules)
-        (left_out if line.note else cars).append(line)
-    lower = rules["shortlist_defaults"]["lower_section_below"]
-    return Shortlist(_sectioned(cars, lower), left_out)
+    """Places go first to cars selling below the lower-section price, then to the rest.
 
-
-def add_not_graded(
-    shortlist: Shortlist,
-    ranked: list[Result],
-    price: Callable[[Car], Price],
-    again: Callable[[Car], Price],
-    settings: Settings,
-    rules: dict,
-) -> Shortlist:
-    """Every ungraded car, searched a second time if the first gives no price.
-
-    All of them are listed. One that cannot be priced has no selling price or bid.
+    Graded cars are searched in rank order until the places are full of cheaper
+    cars, or max_searches is reached. Every not-graded car is searched, a second
+    time if there is no price, and listed whether or not it gets a place.
     """
-    lines = []
+    lower = rules["shortlist_defaults"]["lower_section_below"]
+    qualified, left_out, not_graded = [], [], []
+    searches = cheaper = 0
     for result in ranked:
+        graded = result.status != "ungraded"
+        if graded and (cheaper >= size or searches == max_searches):
+            continue
         car = result.car
         if car.vat not in VAT_MARKERS:
-            lines.append(Line(result, note="VAT marker unknown: no max bid"))
-            continue
-        found = price(car)
-        if not found.ok:
-            found = again(car)
-        lines.append(_priced(Line(result), found, settings, rules))
-    return replace(shortlist, not_graded=_for_review(lines))
+            line = Line(result, note="VAT marker unknown: no max bid")
+        else:
+            found = price(car)
+            if graded:
+                searches += 1
+            elif not found.ok:
+                found = again(car)
+            line = _priced(Line(result), found, settings, rules)
+        if line.note:
+            (left_out if graded else not_graded).append(line)
+        else:
+            qualified.append(line)
+            cheaper += line.bid.selling < lower
+
+    ordered = _sectioned(qualified, lower)
+    for line in ordered[size:]:
+        if line.result.status == "ungraded":
+            not_graded.append(line)
+        else:
+            left_out.append(replace(line, note=f"Qualifies, but {size} others come first"))
+    return Shortlist(ordered[:size], left_out, _for_review(not_graded))
 
 
 def _for_review(lines: list[Line]) -> list[Line]:
@@ -122,11 +121,11 @@ def apply_typed_price(
     cars, not_graded, left_out = (
         [line for line in group if line is not old]
         for group in (shortlist.cars, shortlist.not_graded, shortlist.left_out))
-    if new.result.status == "ungraded":  # these always stay in their own list
-        not_graded.append(new)
-    elif new.bid.max_bid:
+    ungraded = new.result.status == "ungraded"
+    # A not-graded car without a place stays in its own list.
+    if new.bid.max_bid and (not ungraded or old in shortlist.cars):
         cars.append(new)
     else:
-        left_out.append(new)
+        (not_graded if ungraded else left_out).append(new)
     lower = rules["shortlist_defaults"]["lower_section_below"]
     return Shortlist(_sectioned(cars, lower), left_out, _for_review(not_graded))
