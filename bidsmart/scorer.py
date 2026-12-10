@@ -1,4 +1,5 @@
 """Decide whether a car is dropped, unverified, or scored out of 100."""
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -109,7 +110,8 @@ def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -
     years_seen = defaultdict(set)
     for test in tests:
         for text in test.advisories:
-            years_seen[text].add(test.date.year)
+            if not any(re.search(note, text, re.IGNORECASE) for note in rules["ignore_advisories"]):
+                years_seen[text].add(test.date.year)
     repeated = [text for text, years in years_seen.items() if len(years) >= advisory_rule["years"]]
     left = advisory_rule["max_points"]
     for text in repeated:

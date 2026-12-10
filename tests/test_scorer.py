@@ -149,6 +149,39 @@ def test_advisory_repeated_across_years(repeated, score):
     assert assess(dvsa=make_dvsa(tests)).score == score
 
 
+def repeated_advisory(text):
+    tests = yearly_tests()
+    tests[-2:] = [mot(date(2025, 9, 20), 52_000, advisories=[text]),
+                  mot(date(2026, 9, 20), 59_000, advisories=[text])]
+    return assess(dvsa=make_dvsa(tests))
+
+
+@pytest.mark.parametrize("note", [
+    "Nearside Rear Child Seat fitted not allowing full inspection of adult belt",
+    "baby seat in rear with items no belt check",
+    "Front Items removed from driver's view prior to test",
+    "undertrays fitted",
+    "Under-trays fitted obscuring some underside components",
+    "Engine covers fitted obscuring some components in the engine bay",
+    "Under body covering fitted, restricting inspection of some components",
+    "testable items covered by under trays",
+    "COVID-19 6 MONTH EXTENSION",
+    "Vehicles internal headlight adjuster altered to recheck lights",
+])
+def test_repeated_note_that_is_not_a_fault_is_ignored(note):
+    assert repeated_advisory(note).score == 100
+
+
+@pytest.mark.parametrize("fault", [
+    "Nearside Rear Nail in tyre",
+    "Engine undertray insecure",
+    "exhaust corroded",
+    "Offside Rear Brake pipe corroded, covered in grease or other material (1.1.11 (c))",
+])
+def test_repeated_fault_still_counts(fault):
+    assert repeated_advisory(fault).score == 90
+
+
 def test_gap_between_tests():
     tests = [t for t in yearly_tests() if t.date.year != 2024]  # 24 months without one
 

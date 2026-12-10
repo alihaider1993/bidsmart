@@ -18,6 +18,15 @@ repeat_advisory:
   points_each: 10
   max_points: 20
 
+# Tester's notes that are not faults. Patterns, matched in any case.
+ignore_advisories:
+  - '(child|baby) seat'
+  - 'items removed from driver'
+  - '(under[- ]?trays?|engine covers?|under ?body cover(ing)?s?)\b.*\b(fitted|obscur|restrict)'
+  - 'covered by under[- ]?trays?'
+  - 'covid-19 6 month extension'
+  - 'headlight adjuster altered'
+
 mot_gap:
   days: 548          # about 18 months
   points: 10
