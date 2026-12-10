@@ -104,7 +104,7 @@ def build_shortlist(upload, filters: Filters, saved, slot) -> None:
 
 def car_row(car) -> dict:
     return {"Reg": car.reg, "Make": car.make, "Model": car.model,
-            "Year": car.reg_date.year, "Miles": car.odometer_miles}
+            "Gearbox": car.gearbox, "Year": car.reg_date.year, "Miles": car.odometer_miles}
 
 
 def shortlist_row(line: Line) -> dict:

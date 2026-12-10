@@ -2,6 +2,7 @@ from dataclasses import replace
 from datetime import date
 
 import openpyxl
+import pytest
 
 from bidsmart.autotrader import Price
 from bidsmart.graph import Result
@@ -133,3 +134,16 @@ def test_every_car_list_has_a_column_of_mot_fails(tmp_path):
     ):
         sheet = rows(book[name])
         assert dict(zip(sheet[0], sheet[row_number]))["MOT fails"] == expected, name
+
+
+@pytest.mark.parametrize("trans, shown", [
+    ("Manual", "Manual"), ("Automatic", "Automatic"), ("Semi-Automatic", "Automatic"), (None, None)])
+def test_every_car_list_shows_the_gearbox_before_year_and_miles(tmp_path, trans, shown):
+    drop = Result(make_car(reg="D", trans=trans), "dropped", reasons=["Write-off"])
+    book = write(tmp_path, cars=[line("A", trans=trans)], dropped=[drop])
+
+    for name, row_number in (("Shortlist", 2), ("Dropped", 1)):
+        sheet = rows(book[name])
+        at = sheet[0].index("Gearbox")
+        assert sheet[0][at + 1:at + 3] == ["Year", "Miles"]
+        assert sheet[row_number][at] == shown

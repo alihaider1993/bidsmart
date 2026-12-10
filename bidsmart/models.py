@@ -32,3 +32,8 @@ class Car:
     services: int | None = None
     last_service: str | None = None
     vendor: str | None = None
+
+    @property
+    def gearbox(self) -> str | None:
+        """Manual or Automatic; Manheim's "Semi-Automatic" counts as automatic."""
+        return "Automatic" if self.trans == "Semi-Automatic" else self.trans

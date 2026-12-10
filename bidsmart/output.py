@@ -11,7 +11,7 @@ from bidsmart.motfails import fail_summary
 from bidsmart.ranking import load_money_rules
 from bidsmart.shortlist import Line, Shortlist
 
-CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Year", "Miles"]
+CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
     "Max bid", "Selling price", "MOT fails", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
@@ -102,7 +102,8 @@ def _shortlist_row(line: Line) -> list:
 
 def _car(result: Result) -> list:
     car = result.car
-    return [car.reg, car.make, car.model, car.derivative, car.reg_date.year, car.odometer_miles]
+    return [car.reg, car.make, car.model, car.derivative, car.gearbox, car.reg_date.year,
+            car.odometer_miles]
 
 
 def _table(sheet, headings: list[str], rows: list[list]) -> None:
