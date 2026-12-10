@@ -47,6 +47,7 @@ phrases:
   - ['(oil|fluid|fuel).*leak|leak.*(oil|fluid|fuel)', 'Fluid leak']
 
 # The same for advisories and minor faults, which are less serious than fails.
+advisory_max_words: 20  # the newest are kept; "…" shows there are more
 advisory_phrases:
   - ['tyre pressure monitor', 'Tyre pressure warning fault']
   - ['tyre.*(close to|worn on|legal limit|wearing)', 'Tyre close to legal limit']

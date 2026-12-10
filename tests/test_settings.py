@@ -4,11 +4,9 @@ import pytest
 
 from bidsmart.money import default_settings
 from bidsmart.ranking import load_money_rules
-from bidsmart.settings import Saved, load_settings, save_settings
+from bidsmart.settings import load_settings, save_settings
 
-RULES = load_money_rules()
-SAVED = Saved(replace(default_settings(RULES), transport=250, postcode="BA1 1AA"),
-              {**RULES["repairs_by_grade"], 3: 350})
+SAVED = replace(default_settings(load_money_rules()), transport=250, postcode="BA1 1AA")
 
 
 def test_saved_settings_come_back_the_same(tmp_path):
@@ -20,7 +18,7 @@ def test_saved_settings_come_back_the_same(tmp_path):
 
 
 @pytest.mark.parametrize("content", [None, "", "not json", "{}", "[1, 2]",
-                                     '{"settings": {"transport": 1}, "repairs": {}}'])
+                                     '{"settings": {"transport": 1}}'])
 def test_missing_or_damaged_file_means_no_saved_settings(tmp_path, content):
     path = tmp_path / "settings.json"
     if content is not None:
@@ -29,7 +27,7 @@ def test_missing_or_damaged_file_means_no_saved_settings(tmp_path, content):
     assert load_settings(path) is None
 
 
-def test_settings_saved_before_the_bid_limit_keep_the_customers_costs(tmp_path):
+def test_file_from_an_earlier_version_keeps_the_customers_costs(tmp_path):
     path = tmp_path / "settings.json"
     path.write_text(
         '{"settings": {"transport": 250, "preparation": 300, "discount": 0.05, '
@@ -38,5 +36,4 @@ def test_settings_saved_before_the_bid_limit_keep_the_customers_costs(tmp_path):
 
     saved = load_settings(path)
 
-    assert (saved.settings.transport, saved.repairs) == (250, {3: 350})
-    assert saved.settings.max_bid_limit == 20000
+    assert (saved.transport, saved.max_bid_limit) == (250, 20000)

@@ -37,13 +37,12 @@ def regs(lines):
     return [line.result.car.reg for line in lines]
 
 
-def test_priced_car_gets_a_max_bid_with_repairs_from_its_grade():
+def test_priced_car_gets_a_max_bid_with_nothing_taken_off_for_its_grade():
     shortlist = build([result("A", grade=4)], Prices())
 
     (line,) = shortlist.cars
-    assert line.repairs == 500
     assert line.bid.selling == 7600
-    assert line.bid.max_bid == 7600 - 1.2 * (800 + 500 + 400 + 200 + 300)
+    assert line.bid.max_bid == 7600 - 1.2 * (800 + 400 + 200 + 300)
 
 
 def test_stops_when_the_shortlist_is_full():
@@ -70,7 +69,7 @@ def test_car_over_the_price_limit_is_left_out_and_the_next_one_priced():
 
 
 def test_car_with_nothing_left_after_costs_is_not_worth_bidding():
-    shortlist = build([result("CHEAP")], Prices(default=1700))
+    shortlist = build([result("CHEAP")], Prices(default=1500))
 
     assert shortlist.cars == []
     assert "not worth bidding" in shortlist.left_out[0].note.lower()
@@ -83,13 +82,13 @@ def test_price_missing_is_listed_with_the_reason():
     assert shortlist.left_out[0].bid is None
 
 
-def test_unknown_grade_or_vat_is_not_searched():
+def test_unknown_vat_is_not_searched():
     prices = Prices()
 
-    shortlist = build([result("NOGRADE", grade=7), result("NOVAT", vat=None)], prices)
+    shortlist = build([result("NOVAT", vat=None)], prices)
 
     assert prices.searched == []
-    assert ["grade" in shortlist.left_out[0].note, "VAT" in shortlist.left_out[1].note] == [True, True]
+    assert "VAT" in shortlist.left_out[0].note
 
 
 def test_under_5000_cars_come_first_keeping_their_order():
@@ -141,13 +140,12 @@ def not_graded(results, first, second=None):
     return add_not_graded(build([], first), results, first, second or first, SETTINGS, RULES)
 
 
-def test_ungraded_cars_are_priced_as_grade_4_in_their_own_list():
+def test_ungraded_cars_are_priced_in_their_own_list():
     graded = build([result("A")], Prices())
 
     shortlist = add_not_graded(graded, [ungraded("U")], Prices(), Prices(), SETTINGS, RULES)
 
     assert (regs(shortlist.cars), regs(shortlist.not_graded)) == (["A"], ["U"])
-    assert shortlist.not_graded[0].repairs == RULES["repairs_by_grade"][4]
 
 
 def test_every_ungraded_car_is_searched_and_listed():
@@ -186,7 +184,7 @@ def test_still_unpriced_car_stays_in_the_list_with_no_selling_price():
 def test_dear_cheap_and_unknown_vat_cars_stay_listed_with_the_reason():
     cars = [ungraded("DEAR"), ungraded("CHEAP"), ungraded("NOVAT", vat=None), ungraded("OK")]
 
-    shortlist = not_graded(cars, Prices(DEAR=30_000, CHEAP=1700))
+    shortlist = not_graded(cars, Prices(DEAR=30_000, CHEAP=1500))
 
     assert regs(shortlist.not_graded) == ["OK", "DEAR", "CHEAP", "NOVAT"]
     assert shortlist.left_out == []

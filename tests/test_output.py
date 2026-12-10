@@ -16,9 +16,8 @@ from tests.factories import make_car
 def line(reg, selling=4000, **car):
     return Line(
         Result(make_car(reg=reg, vat="Margin", **car), "scored", 95, ["MOT due (-5)"], ["Check V5"]),
-        repairs=100,
         price=Price(ok=True, low=3900, median=4200, high=4400, matches=3, low_confidence=True),
-        bid=Bid(selling, 500, 300, 100, 200, 300, 2320))
+        bid=Bid(selling, 500, 300, 200, 300, 2320))
 
 
 def write(tmp_path, cars=(), left_out=(), unverified=(), dropped=()):
@@ -43,7 +42,7 @@ def test_shortlist_has_two_sections_and_the_bid(tmp_path):
     sheet = rows(book["Shortlist"])
     first_column = [row[0] for row in sheet]
     header = sheet[0]
-    assert "Repairs (by grade)" in header and "Max bid" in header
+    assert "Max bid" in header and not any("Repair" in name for name in header)
     assert first_column.index("Under £5,000") < first_column.index("CHEAP") \
         < first_column.index("£5,000 and over") < first_column.index("DEARER")
     cheap = dict(zip(header, sheet[first_column.index("CHEAP")]))
@@ -52,7 +51,7 @@ def test_shortlist_has_two_sections_and_the_bid(tmp_path):
 
 
 def test_left_out_unverified_and_dropped_show_reasons(tmp_path):
-    left = Line(Result(make_car(reg="LEFT"), "scored", 100), repairs=100, note="Over the price limit")
+    left = Line(Result(make_car(reg="LEFT"), "scored", 100), note="Over the price limit")
     unknown = Result(make_car(reg="UNKNOWN"), "unverified", reasons=["No vehicle grade"])
     drop = Result(make_car(reg="DROP"), "dropped", reasons=["Write-off marker"])
 
@@ -100,7 +99,7 @@ def test_ungraded_cars_have_their_own_sheet_marked_not_graded(tmp_path):
 
 
 def test_unpriced_ungraded_car_has_a_blank_selling_price_and_a_note(tmp_path):
-    unpriced = Line(Result(make_car(reg="U", grade=None), "ungraded", 100), repairs=500,
+    unpriced = Line(Result(make_car(reg="U", grade=None), "ungraded", 100),
                     price=Price(ok=False, error="none"), note="Price missing: none")
     path = tmp_path / "shortlist.xlsx"
     write_excel(Shortlist([], [], [unpriced]), [], [], path)
@@ -117,7 +116,7 @@ def test_every_car_list_has_mot_advisories_right_after_mot_fails(tmp_path):
                        defects=(("ADVISORY", "Front Brake pad(s) wearing thin (1.1.13)"),)),)
     car = line("A")
     car = replace(car, result=replace(car.result, mot=history))
-    left = Line(Result(make_car(reg="L"), "scored", 100, mot=history), repairs=100, note="Over")
+    left = Line(Result(make_car(reg="L"), "scored", 100, mot=history), note="Over")
     drop = Result(make_car(reg="D"), "dropped", reasons=["Write-off"], mot=history)
     path = tmp_path / "shortlist.xlsx"
     write_excel(Shortlist([car], [left], [car]), [drop], [drop], path)
@@ -136,9 +135,9 @@ def test_every_car_list_has_a_column_of_mot_fails(tmp_path):
                        defects=(("MAJOR", "Nearside Headlamp aim too high (4.1.2 (a))"),)),)
     car = line("A")
     car = replace(car, result=replace(car.result, mot=history))
-    unpriced = Line(Result(make_car(reg="U", grade=None), "ungraded", 100, mot=history), repairs=500,
+    unpriced = Line(Result(make_car(reg="U", grade=None), "ungraded", 100, mot=history),
                     note="Price missing")
-    left = Line(Result(make_car(reg="L"), "scored", 100, mot=history), repairs=100, note="Over")
+    left = Line(Result(make_car(reg="L"), "scored", 100, mot=history), note="Over")
     drop = Result(make_car(reg="D"), "dropped", reasons=["Write-off"], mot=history)
     path = tmp_path / "shortlist.xlsx"
     write_excel(Shortlist([car], [left], [unpriced]), [Result(make_car(reg="X"), "unverified")],
@@ -166,3 +165,15 @@ def test_every_car_list_shows_the_gearbox_before_year_and_miles(tmp_path, trans,
         at = sheet[0].index("Gearbox")
         assert sheet[0][at + 1:at + 3] == ["Year", "Miles"]
         assert sheet[row_number][at] == shown
+
+
+def test_cells_are_compact_with_a_wide_advisories_column(tmp_path):
+    book = write(tmp_path, cars=[line("A")])
+
+    for name in ("Shortlist", "Not graded", "Not shortlisted", "Unverified", "Dropped"):
+        sheet = book[name]
+        widths = {cell.value: sheet.column_dimensions[cell.column_letter].width for cell in sheet[1]}
+        assert widths["Year"] <= 7 and widths["Reg"] <= 11, name
+        assert widths["MOT advisories"] >= 60, name
+        assert all(cell.alignment.wrap_text and cell.alignment.vertical == "top"
+                   for row in sheet.iter_rows() for cell in row), name

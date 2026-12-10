@@ -14,12 +14,12 @@ def test_default_settings():
     assert (SETTINGS.max_bid_limit, SETTINGS.postcode) == (20000, "SL4 4QF")
 
 
-@pytest.mark.parametrize("vat, expected", [("Margin", 7340), ("Qualifying", 7340), ("Commercial", 6116)])
+@pytest.mark.parametrize("vat, expected", [("Margin", 7460), ("Qualifying", 7460), ("Commercial", 6216)])
 def test_max_bid_by_vat_marker(vat, expected):
-    bid = max_bid(10_000, 100, vat, SETTINGS, RULES)
+    bid = max_bid(10_000, vat, SETTINGS, RULES)
 
     assert (bid.selling, bid.profit, bid.buyer_fee) == (9500, 800, 400)
-    assert (bid.repairs, bid.transport, bid.preparation) == (100, 200, 300)
+    assert (bid.transport, bid.preparation) == (200, 300)
     assert bid.max_bid == expected
 
 
@@ -29,16 +29,16 @@ def test_max_bid_by_vat_marker(vat, expected):
 def test_profit_and_fee_bands(selling, profit, fee):
     no_discount = replace(SETTINGS, discount=0)
 
-    bid = max_bid(selling, 0, "Margin", no_discount, RULES)
+    bid = max_bid(selling, "Margin", no_discount, RULES)
 
     assert (bid.profit, bid.buyer_fee) == (profit, fee)
 
 
 def test_nothing_left_after_costs_is_no_bid():
-    assert max_bid(1800, 250, "Margin", SETTINGS, RULES).max_bid is None
+    assert max_bid(1500, "Margin", SETTINGS, RULES).max_bid is None
 
 
 @pytest.mark.parametrize("vat", [None, "Unknown"])
 def test_unknown_vat_marker_is_an_error(vat):
     with pytest.raises(ValueError, match="VAT"):
-        max_bid(10_000, 100, vat, SETTINGS, RULES)
+        max_bid(10_000, vat, SETTINGS, RULES)

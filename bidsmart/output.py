@@ -15,19 +15,27 @@ CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles"
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
     "Max bid", "Selling price", "MOT fails", "MOT advisories", "AutoTrader low", "AutoTrader median", "AutoTrader high",
     "Adverts used", "Price confidence", "Note", "Score", "Grade", "VAT", "Profit", "Buyer fee",
-    "Repairs (by grade)", "Transport", "Preparation", "Points off", "Check", "Colour",
+    "Transport", "Preparation", "Points off", "Check", "Colour",
     "Lot", "Location", "Sale date", "Vendor"]
 MONEY_HEADINGS = {
     "Max bid", "Selling price", "AutoTrader low", "AutoTrader median", "AutoTrader high",
-    "Profit", "Buyer fee", "Repairs (by grade)", "Transport", "Preparation"}
+    "Profit", "Buyer fee", "Transport", "Preparation"}
+# Column widths in characters; anything longer wraps. Unlisted columns get 9.
+WIDTHS = {
+    "Reg": 10, "Make": 11, "Model": 13, "Derivative": 24, "Gearbox": 10, "Year": 6, "Miles": 8,
+    "Max bid": 9, "MOT fails": 34, "MOT advisories": 70, "Why": 30, "Note": 24,
+    "Points off": 30, "Check": 22, "AutoTrader median": 11, "Price confidence": 11,
+    "Grade": 11, "VAT": 11, "Score": 6, "Lot": 6, "Colour": 9, "Location": 13,
+    "Sale date": 11, "Vendor": 16}
+WRAP = Alignment(wrap_text=True, vertical="top")
 NOTES = [
     "VAT working is not yet confirmed. An accountant must check it before bids rely on it.",
     "Margin and Qualifying: max bid = selling price - 1.2 x (profit + costs).",
     "Commercial: max bid = selling price / 1.2 - profit - costs.",
     "Selling price = AutoTrader asking price less the discount. It is an estimate.",
-    "Repairs are a fixed amount by Manheim grade, not an inspection.",
+    "No repair cost is taken off. Inspect the car and allow for repairs yourself.",
     "Price confidence is Low when fewer than 5 similar adverts were found.",
-    "Not graded: Manheim gave no grade, so repairs are assumed. Check each car before bidding.",
+    "Not graded: Manheim gave no grade. Check each car before bidding.",
 ]
 
 
@@ -94,7 +102,7 @@ def _shortlist_row(line: Line) -> list:
         price.low if priced else None, price.median if priced else None,
         price.high if priced else None, price.matches if priced else None,
         confidence, line.note, result.score, car.grade or "Not graded", car.vat,
-        bid.profit if bid else None, bid.buyer_fee if bid else None, line.repairs,
+        bid.profit if bid else None, bid.buyer_fee if bid else None,
         bid.transport if bid else None, bid.preparation if bid else None,
         "; ".join(result.reasons), "; ".join(result.flags), car.colour, car.lot_no,
         car.location, f"{car.event_date:%d/%m/%Y}" if car.event_date else None, car.vendor]
@@ -117,8 +125,7 @@ def _table(sheet, headings: list[str], rows: list[list]) -> None:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "B2"
     for number, heading in enumerate(headings, start=1):
-        wide = heading in ("Derivative", "Why", "Note", "Points off", "Check", "MOT fails", "MOT advisories")
-        sheet.column_dimensions[get_column_letter(number)].width = 40 if wide else 14
+        sheet.column_dimensions[get_column_letter(number)].width = WIDTHS.get(heading, 9)
     for row in rows:
         _append(sheet, row)
 
@@ -127,7 +134,6 @@ def _append(sheet, values: list) -> None:
     """Add a row, keeping text from the export or DVSA as text, never a formula."""
     sheet.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
     for cell in sheet[sheet.max_row]:
+        cell.alignment = WRAP
         if isinstance(cell.value, str):
             cell.data_type = "s"
-            if "\n" in cell.value:
-                cell.alignment = Alignment(wrap_text=True, vertical="top")

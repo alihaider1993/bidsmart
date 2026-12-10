@@ -91,3 +91,23 @@ def test_advisories_and_minor_faults_are_listed_by_year_without_non_fault_notes(
     assert advisory_summary(history) == "2025: Slight oil leak\n2024: Brake pads wearing thin"
     assert advisory_summary((mot(2025),)) == "None"
     assert advisory_summary(()) == "No MOT history"
+
+
+ADVICE = ("Front Brake pad(s) wearing thin (1)", "Front Brake disc worn, pitted or scored (1)",
+          "Rear Tyre worn close to legal limit (1)", "Oil leak, but not excessive (1)",
+          "Windscreen damaged but not adversely affecting (1)")
+
+
+def test_advisories_are_cut_to_twenty_words_keeping_the_newest():
+    history = tuple(mot(year, *(("ADVISORY", text) for text in ADVICE)) for year in (2023, 2024, 2025))
+
+    summary = advisory_summary(history)
+
+    assert summary.startswith("2025: Brake pads wearing thin, Brake disc worn or pitted")
+    assert summary.endswith(" …")
+    assert len(summary.removesuffix(" …").split()) <= 20
+    assert "2023" not in summary
+
+
+def test_short_advisories_are_not_marked_as_cut():
+    assert not advisory_summary((mot(2025, ("ADVISORY", ADVICE[0])),)).endswith("…")

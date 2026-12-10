@@ -1,22 +1,10 @@
 from datetime import date
 
-import pytest
-
 from bidsmart.graph import Result
-from bidsmart.ranking import load_money_rules, rank, repair_amount
+from bidsmart.ranking import load_money_rules, rank
 from tests.factories import TODAY, make_car
 
 RULES = load_money_rules()
-
-
-@pytest.mark.parametrize("grade, amount", [(1, 0), (2, 100), (3, 250), (4, 500), (5, 900)])
-def test_repair_amount_by_grade(grade, amount):
-    assert repair_amount(grade, RULES) == amount
-
-
-@pytest.mark.parametrize("grade", [None, 0, 6])
-def test_missing_or_unknown_grade_has_no_amount(grade):
-    assert repair_amount(grade, RULES) is None
 
 
 def result(reg, status="scored", score=100, **car):

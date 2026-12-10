@@ -15,6 +15,7 @@ from bidsmart.dvla import DvlaResult
 from bidsmart.dvsa import DvsaResult, MotTest
 from bidsmart.filters import age_in_years
 from bidsmart.models import Car
+from bidsmart.motfails import short_advisory
 
 RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "scoring.yaml"
 
@@ -120,7 +121,7 @@ def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -
     for text in repeated:
         points = min(advisory_rule["points_each"], left)
         if points:
-            found.append((points, f"Repeated advisory: {text}"))
+            found.append((points, f"Repeated advisory: {short_advisory(text)}"))
             left -= points
 
     if age >= rules["mot_exempt_years"] and _has_gap(tests, today, rules["mot_gap"]):

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -247,3 +248,13 @@ def test_ungraded_car_with_no_mileage_stays_unverified_and_says_both():
 
     assert result.status == "unverified"
     assert len(result.reasons) == 2
+
+
+def test_repeated_advisory_is_described_in_a_few_words():
+    text = "Nearside Front Brake pad(s) wearing thin (1.1.13 (a) (ii))"
+    tests = yearly_tests()
+    tests[-2:] = [replace(test, advisories=(text,)) for test in tests[-2:]]
+
+    result = assess(dvsa=make_dvsa(tests))
+
+    assert "Repeated advisory: Brake pads wearing thin (-10)" in result.reasons

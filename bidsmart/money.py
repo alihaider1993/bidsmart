@@ -26,7 +26,6 @@ class Bid:
     selling: int
     profit: int
     buyer_fee: int
-    repairs: int
     transport: int
     preparation: int
     max_bid: int | None  # None: nothing is left after profit and costs
@@ -37,19 +36,19 @@ def default_settings(rules: dict) -> Settings:
                     max_bid_limit=rules["shortlist_defaults"]["max_bid_limit"])
 
 
-def max_bid(median: int, repairs: int, vat: str, settings: Settings, rules: dict) -> Bid:
+def max_bid(median: int, vat: str, settings: Settings, rules: dict) -> Bid:
     if vat not in VAT_MARKERS:
         raise ValueError(f"Unknown VAT marker: {vat}")
     selling = round(median * (1 - settings.discount))
     profit = _band(rules["profit_bands"], selling)
     fee = _band(rules["buyer_fee_bands"], selling)
-    needed = profit + repairs + fee + settings.transport + settings.preparation
+    needed = profit + fee + settings.transport + settings.preparation
     if vat in MARGIN_MARKERS:
         value = selling - VAT_RATE * needed
     else:
         value = selling / VAT_RATE - needed
     pounds = math.floor(round(value, 2))  # round first so 7339.9999 is 7340
-    return Bid(selling, profit, fee, repairs, settings.transport, settings.preparation,
+    return Bid(selling, profit, fee, settings.transport, settings.preparation,
                pounds if pounds > 0 else None)
 
 

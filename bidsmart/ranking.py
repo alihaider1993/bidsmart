@@ -1,4 +1,4 @@
-"""Repair allowance for a car, and the order in which cars are priced."""
+"""Money rules, and the order in which cars are priced."""
 from datetime import date
 from itertools import zip_longest
 from pathlib import Path
@@ -13,11 +13,6 @@ MONEY_PATH = Path(__file__).resolve().parent.parent / "config" / "money.yaml"
 
 def load_money_rules(path: Path = MONEY_PATH) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
-
-
-def repair_amount(grade: int | None, rules: dict) -> int | None:
-    """None means no allowance is known, so no max bid can be worked out."""
-    return rules["repairs_by_grade"].get(grade)
 
 
 def rank(

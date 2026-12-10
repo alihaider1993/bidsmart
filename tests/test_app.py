@@ -120,5 +120,5 @@ def test_changed_money_values_are_saved(monkeypatch):
 
     build(app)
 
-    assert settings_store.load_settings(settings_store.SETTINGS_PATH).settings.transport == 260
+    assert settings_store.load_settings(settings_store.SETTINGS_PATH).transport == 260
     assert page().number_input(key="transport").value == 260

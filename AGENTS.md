@@ -5,7 +5,7 @@ Shortlists cars from a Manheim UK Excel export for bidding. Input: Manheim searc
 Full plan: see PLAN.md. Build one step at a time; do not start the next step until the current step's check passes.
 
 ## Stack
-- Python 3.12, LangGraph (orchestrator). No LLM in the tool: repairs are a fixed amount by grade.
+- Python 3.12, LangGraph (orchestrator). No LLM in the tool, and no repair costs.
 - openpyxl/pandas for Excel, httpx for APIs, Playwright for AutoTrader, Streamlit for the customer's page, pytest for tests
 
 ## Rules

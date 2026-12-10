@@ -6,14 +6,15 @@ from pathlib import Path
 import yaml
 
 from bidsmart.dvsa import ADVISORY_TYPES, MotTest
-from bidsmart.scorer import load_rules
 
 WORDING_PATH = Path(__file__).resolve().parent.parent / "config" / "mot_wording.yaml"
 _FILE = yaml.safe_load(WORDING_PATH.read_text(encoding="utf-8"))
 WORDING = _FILE["phrases"]
 ADVISORY_WORDING = _FILE["advisory_phrases"]
 # Notes that are not faults, such as a child seat in the way; scoring skips them too.
-NOT_FAULTS = load_rules()["ignore_advisories"]
+NOT_FAULTS = yaml.safe_load(
+    (WORDING_PATH.parent / "scoring.yaml").read_text(encoding="utf-8"))["ignore_advisories"]
+MAX_ADVISORY_WORDS = _FILE["advisory_max_words"]
 # Faults that failed the test. Those fixed at the station (PRS) are not counted,
 # and neither are advisories or minor faults.
 FAIL_TYPES = ("DANGEROUS", "MAJOR", "FAIL")
@@ -42,10 +43,12 @@ def fail_summary(tests: tuple[MotTest, ...]) -> str:
 
 
 def advisory_summary(tests: tuple[MotTest, ...]) -> str:
-    return _by_year(tests, ADVISORY_TYPES, short_advisory)
+    return _by_year(tests, ADVISORY_TYPES, short_advisory, MAX_ADVISORY_WORDS)
 
 
-def _by_year(tests: tuple[MotTest, ...], types: tuple[str, ...], short: Callable) -> str:
+def _by_year(
+    tests: tuple[MotTest, ...], types: tuple[str, ...], short: Callable, max_words: int | None = None
+) -> str:
     """One line per year that has any, newest first."""
     if not tests:
         return "No MOT history"
@@ -54,4 +57,20 @@ def _by_year(tests: tuple[MotTest, ...], types: tuple[str, ...], short: Callable
         for kind, text in test.defects:
             if kind in types and not any(re.search(note, text, re.IGNORECASE) for note in NOT_FAULTS):
                 by_year.setdefault(test.date.year, {})[short(text)] = None
-    return "\n".join(f"{year}: {', '.join(found)}" for year, found in by_year.items()) or "None"
+    return _lines(by_year, max_words) or "None"
+
+
+def _lines(by_year: dict[int, dict[str, None]], max_words: int | None) -> str:
+    """Whole phrases only, up to max_words including the years."""
+    lines, used = [], 0
+    for year, found in by_year.items():
+        kept = []
+        for phrase in found:
+            used += len(phrase.split()) + (0 if kept else 1)
+            if max_words and used > max_words:
+                if kept:
+                    lines.append(f"{year}: {', '.join(kept)}")
+                return "\n".join(lines) + " …"
+            kept.append(phrase)
+        lines.append(f"{year}: {', '.join(kept)}")
+    return "\n".join(lines)

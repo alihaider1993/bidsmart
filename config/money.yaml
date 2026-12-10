@@ -1,13 +1,5 @@
 # Money values used to work out a max bid. Pounds.
 
-# Allowance for repairs, by Manheim vehicle grade.
-repairs_by_grade:
-  1: 0
-  2: 100
-  3: 250
-  4: 500
-  5: 900
-
 # Starting settings for this customer, who mostly buys cars worth under £5,000
 # and some under £10,000. Ages are in years.
 shortlist_defaults:
@@ -26,8 +18,3 @@ settings:
 # Each band is [selling price from, amount].
 profit_bands: [[0, 500], [5000, 800], [10000, 1200], [20000, 2000]]
 buyer_fee_bands: [[0, 300], [5000, 400], [15001, 500]]
-
-# Cars Manheim has not graded: all are searched (twice if needed) and listed
-# separately for the customer to review.
-ungraded:
-  as_grade: 4        # repairs are assumed to be this grade's amount

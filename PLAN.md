@@ -5,7 +5,7 @@ Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with th
 ## Where we are (2026-12-10)
 - Steps 1-12 done. Step 13: setup package built (`python make_package.py` makes `output\BidSmart-install.zip`) and clean-installed on the owner's PC. Next: the owner installs it, then on ZAK Motors' PC. 242 tests pass.
 - Start the page: `.venv\Scripts\python.exe -m streamlit run app.py`.
-- 2026-12-10: repairs are a fixed amount by grade. The tool no longer uses Claude or an Anthropic key.
+- 2026-12-10: the owner removed repair costs from the tool altogether. It does not use Claude or an Anthropic key.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 
@@ -35,7 +35,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 2. Filter by age, mileage and make. Hide sales dated before today; mark today's "check sale time". Keep cars with no event date **(builder's call)**.
 3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days). DVLA allows only 2 requests a second on a new key, so its calls are paced: about 4 minutes for 500 uncached cars.
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
-5. Take a repair amount from the grade and rank the scored cars, older and newer taking turns.
+5. Rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
 7. Calculate max bids, apply the max bid limit, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
 
@@ -61,7 +61,7 @@ Convert units before comparing mileages, and show the readings behind any drop.
 
 **Flagged (shown, no drop):** DVLA colour differs from listing; V5 not held by Manheim.
 
-**Not graded (own list for the customer to review):** no Manheim grade but otherwise checked. Priced with the grade 4 repair amount and marked "Not graded". Every one is searched, a second time if no price comes back, and every one is listed; unpriced ones have no selling price or max bid. These searches are on top of the main 40.
+**Not graded (own list for the customer to review):** no Manheim grade but otherwise checked. Marked "Not graded". Every one is searched, a second time if no price comes back, and every one is listed; unpriced ones have no selling price or max bid. These searches are on top of the main 40.
 
 **Unverified (separate list, never ranked with checked cars):** no odometer, or a DVLA/DVSA lookup that failed. A car under 3 years old with no MOT history is not a failed lookup.
 
@@ -96,7 +96,7 @@ Defaults for this customer, who mostly buys cars worth under £5,000 and some un
 ## Money
 **Selling price** = median asking price minus the asking-price discount.
 
-**Costs** = repairs + buyer fee + transport + preparation.
+**Costs** = buyer fee + transport + preparation. No repair cost.
 
 | Item | Value |
 |---|---|
@@ -105,7 +105,6 @@ Defaults for this customer, who mostly buys cars worth under £5,000 and some un
 | Transport | £200 flat per car |
 | Preparation | £300 per car |
 | Asking-price discount | 5% |
-| Repairs | By grade: 1 £0, 2 £100, 3 £250, 4 £500, 5 £900 **(builder's call: amounts, the customer should confirm)** |
 
 All values are editable on the page and saved between runs. The AutoTrader search postcode defaults to SL4 4QF (ZAK Motors).
 
@@ -128,7 +127,7 @@ Build one at a time; do not start the next until the check passes.
 | 5 | DVSA client | Same reg matches GOV.UK "Check MOT history" |
 | 6 | Filters and scorer | Fake cars: mileage drop and write-off are dropped; colour mismatch flagged; missing grade unverified; under-3 with no MOT not penalised |
 | 7 | LangGraph graph, no AI | 10 then 100 cars: every car filtered, dropped, unverified or scored, none missing |
-| 8 | Repair amounts and ranking | Ranked list from a real export looks sensible |
+| 8 | Ranking | Ranked list from a real export looks sensible |
 | 9 | AutoTrader agent | 3 cars match a manual search; stops cleanly if blocked |
 | 10 | Max bids and output | Hand calculation matches for one Margin and one Commercial car |
 | 11 | Streamlit page | Upload to download works, including typing in a missing price |
@@ -139,7 +138,6 @@ Build one at a time; do not start the next until the check passes.
 bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, ranking.py, autotrader.py, money.py, output.py, graph.py), app.py, config/, tests/, data/, cache/, output/
 
 ## Before handover
-- Customer confirms the repair amount for each grade.
 - DVSA revokes an API key unused for 90 days, and the client secret expires every 2 years. The handover notes must say so.
 - Test the installer on a PC with Windows Smart App Control on. It blocks some unsigned Python files (it blocked pandas 3.1.2 during setup).
 - Accountant confirms the VAT formulas.

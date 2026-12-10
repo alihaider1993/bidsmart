@@ -33,8 +33,7 @@ def sidebar():
     Returns the filters, then the money values, or None if the postcode is blank.
     """
     saved = settings_store.load_settings(settings_store.SETTINGS_PATH)
-    start = saved.settings if saved else default_settings(RULES)
-    repairs = {**RULES["repairs_by_grade"], **(saved.repairs if saved else {})}
+    start = saved or default_settings(RULES)
     with st.sidebar:
         st.header("Which cars")
         min_age = st.number_input("Youngest age (years)", min_value=0,
@@ -52,15 +51,12 @@ def sidebar():
         discount = st.number_input(
             "Taken off the AutoTrader price (%)", min_value=0.0, max_value=50.0,
             value=float(start.discount * 100), step=1.0, key="discount")
-        repairs = {grade: pounds_box(f"Repairs, grade {grade}", amount, f"repairs_{grade}")
-                   for grade, amount in repairs.items()}
         postcode = st.text_input("Your postcode (for AutoTrader)", value=start.postcode,
                                  key="postcode").strip()
     filters = Filters(min_age, max_age, max_miles, _makes(include), _makes(exclude))
     if not postcode:
         return filters, None
-    settings = Settings(transport, preparation, discount / 100, highest, postcode)
-    return filters, settings_store.Saved(settings, repairs)
+    return filters, Settings(transport, preparation, discount / 100, highest, postcode)
 
 
 def _makes(text: str) -> tuple[str, ...]:
@@ -73,7 +69,6 @@ def build_shortlist(upload, filters: Filters, saved, slot) -> None:
         st.error("These keys are missing from the .env file: " + ", ".join(missing))
         return
     settings_store.save_settings(settings_store.SETTINGS_PATH, saved)
-    rules = {**RULES, "repairs_by_grade": saved.repairs}
     bar = slot.progress(0.0, text="Reading the export")
 
     def checked(done: int, total: int) -> None:
@@ -92,7 +87,7 @@ def build_shortlist(upload, filters: Filters, saved, slot) -> None:
             rank(results, date.today(), DEFAULTS["older_group_age"], status)
             for status in ("scored", "ungraded"))
         most_searches = 40 + 2 * len(ungraded)
-        shortlist, blocked = run.price_cars(ranked, ungraded, saved.settings, rules, searching)
+        shortlist, blocked = run.price_cars(ranked, ungraded, saved, RULES, searching)
     except (NotAManheimExport, DvlaAuthError, DvsaAuthError) as error:
         bar.empty()
         st.error(str(error))
@@ -143,8 +138,7 @@ def show(built: dict, saved) -> None:
     table([shortlist_row(line) for line in shortlist.cars if line.bid.selling >= lower])
 
     st.subheader(f"Not graded: review before bidding ({len(shortlist.not_graded)})")
-    st.caption(f"Manheim gave no grade. Repairs are assumed to be grade "
-               f"{RULES['ungraded']['as_grade']}.")
+    st.caption("Manheim gave no grade. Look at each of these before bidding.")
     table([{"Reg": line.result.car.reg, "Note": line.note, **shortlist_row(line)}
            for line in shortlist.not_graded])
 
@@ -174,10 +168,9 @@ def typed_price_form(built: dict, saved) -> None:
             if not price or saved is None:
                 st.error("Enter a price, and your postcode in the left panel.")
                 return
-            rules = {**RULES, "repairs_by_grade": saved.repairs}
-            updated = apply_typed_price(shortlist, reg, price, saved.settings, rules)
+            updated = apply_typed_price(shortlist, reg, price, saved, RULES)
             if updated is shortlist:
-                st.error("No max bid is possible: this car has no grade or VAT type.")
+                st.error("No max bid is possible: this car has no VAT type.")
                 return
             built["shortlist"] = updated
             st.rerun()

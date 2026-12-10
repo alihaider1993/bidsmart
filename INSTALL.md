@@ -20,7 +20,7 @@
 
 - Max bids are **estimates**. The VAT working has **not yet been confirmed by an accountant**.
 - Selling prices come from AutoTrader asking prices. "Low" confidence means fewer than 5 similar adverts.
-- Repairs are a fixed amount by Manheim grade, not an inspection. Cars with no grade are listed separately.
+- **No repair cost is taken off** the max bid. Inspect the car and allow for repairs yourself. Cars with no grade are listed separately.
 - "Price missing" means AutoTrader gave no usable result. Type your own price, or build the shortlist again later.
 
 ## If something goes wrong
