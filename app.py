@@ -45,7 +45,7 @@ def sidebar():
                                     step=5000, key="max_miles")
         include = st.text_input("Only these makes (comma separated)", key="include")
         exclude = st.text_input("Never these makes (comma separated)", key="exclude")
-        highest = pounds_box("Highest selling price", start.max_selling_price, "max_selling_price")
+        highest = pounds_box("Highest max bid", start.max_bid_limit, "max_bid_limit")
         st.header("Your costs")
         transport = pounds_box("Transport", start.transport, "transport")
         preparation = pounds_box("Preparation", start.preparation, "preparation")

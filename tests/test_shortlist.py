@@ -103,10 +103,10 @@ def test_under_5000_cars_come_first_keeping_their_order():
 def test_typed_price_gives_a_bid_even_above_the_limit():
     shortlist = build([result("A")], Prices(default=Price(ok=False, error="none")))
 
-    line = reprice(shortlist.left_out[0], 12_000, SETTINGS, RULES)
+    line = reprice(shortlist.left_out[0], 30_000, SETTINGS, RULES)
 
-    assert line.bid.selling == 11_400
-    assert line.bid.max_bid > 0
+    assert line.bid.selling == 28_500
+    assert line.bid.max_bid > SETTINGS.max_bid_limit
     assert line.note == "Price typed in"
 
 
@@ -200,3 +200,12 @@ def test_typed_price_keeps_an_ungraded_car_in_its_own_list():
     for typed in (6000, 1500):
         updated = apply_typed_price(shortlist, "U", typed, SETTINGS, RULES)
         assert (updated.cars, regs(updated.not_graded), updated.left_out) == ([], ["U"], [])
+
+
+def test_limit_is_on_the_max_bid_not_the_selling_price():
+    shortlist = build([result("KEPT"), result("OVER")], Prices(KEPT=24_000, OVER=26_000))
+
+    (kept,), (over,) = shortlist.cars, shortlist.left_out
+    assert kept.bid.selling > 20_000 >= kept.bid.max_bid
+    assert over.bid.max_bid > 20_000
+    assert over.note == "Max bid is over the £20,000 limit"

@@ -17,7 +17,7 @@ class Settings:
     transport: int
     preparation: int
     discount: float
-    max_selling_price: int | None
+    max_bid_limit: int | None
     postcode: str
 
 
@@ -34,7 +34,7 @@ class Bid:
 
 def default_settings(rules: dict) -> Settings:
     return Settings(**rules["settings"],
-                    max_selling_price=rules["shortlist_defaults"]["max_selling_price"])
+                    max_bid_limit=rules["shortlist_defaults"]["max_bid_limit"])
 
 
 def max_bid(median: int, repairs: int, vat: str, settings: Settings, rules: dict) -> Bid:

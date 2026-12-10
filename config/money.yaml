@@ -13,7 +13,7 @@ repairs_by_grade:
 shortlist_defaults:
   min_age: 6                # newer cars are not searched
   older_group_age: 10       # this age and over takes turns with the rest
-  max_selling_price: 10000  # dearer cars are left out once priced
+  max_bid_limit: 20000      # cars with a higher max bid are left out
   lower_section_below: 5000 # shortlist section shown first
 
 # Starting values the customer can change.

@@ -3,7 +3,8 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from bidsmart.money import Settings
+from bidsmart.money import Settings, default_settings
+from bidsmart.ranking import load_money_rules
 
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "output" / "settings.json"
 
@@ -26,6 +27,10 @@ def load_settings(path: Path) -> Saved | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         repairs = {int(grade): int(amount) for grade, amount in data["repairs"].items()}
-        return Saved(Settings(**data["settings"]), repairs)
+        values = dict(data["settings"])
+        # Files saved before the limit moved from selling price to max bid.
+        if values.pop("max_selling_price", None) is not None:
+            values["max_bid_limit"] = default_settings(load_money_rules()).max_bid_limit
+        return Saved(Settings(**values), repairs)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None

@@ -71,7 +71,7 @@ def test_remaining_group_follows_when_the_other_runs_out():
 def test_default_shortlist_settings():
     assert RULES["shortlist_defaults"] == {
         "min_age": 6, "older_group_age": 10,
-        "max_selling_price": 10000, "lower_section_below": 5000}
+        "max_bid_limit": 20000, "lower_section_below": 5000}
 
 
 def test_ungraded_cars_are_ranked_separately():

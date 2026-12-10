@@ -98,16 +98,16 @@ def _priced(line: Line, price: Price, settings: Settings, rules: dict) -> Line:
         return replace(line, price=price, note=f"Price missing: {price.error}")
     bid = max_bid(price.median, line.repairs, line.result.car.vat, settings, rules)
     note = None
-    limit = settings.max_selling_price
-    if limit is not None and bid.selling > limit:
-        note = f"Selling price is over the £{limit:,} limit"
-    elif bid.max_bid is None:
+    limit = settings.max_bid_limit
+    if bid.max_bid is None:
         note = "Not worth bidding: nothing left after profit and costs"
+    elif limit is not None and bid.max_bid > limit:
+        note = f"Max bid is over the £{limit:,} limit"
     return replace(line, price=price, bid=bid, note=note)
 
 
 def reprice(line: Line, typed_price: int, settings: Settings, rules: dict) -> Line:
-    """Bid from an asking price the customer typed. The price limit is not applied."""
+    """Bid from an asking price the customer typed. The bid limit is not applied."""
     car = line.result.car
     if line.repairs is None or car.vat not in VAT_MARKERS:
         return line

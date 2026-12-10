@@ -37,9 +37,9 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Take a repair amount from the grade and rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
-7. Apply the selling price limit, calculate max bids, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Passes, advisories, minor faults and fails fixed at the test are left out.
+7. Calculate max bids, apply the max bid limit, show 10-20 cars plus the unverified list. Download as Excel **(builder's call)**, with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Passes, advisories, minor faults and fails fixed at the test are left out.
 
-If the price limit or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
+If the bid limit or missing prices leave fewer than 20, price the next-ranked cars, up to 40 searches in a run **(builder's call)**.
 
 ## Excel export
 - Row 1 is a notice; headers are rows 2-3 ("Number Of" over "Keys").
@@ -70,11 +70,11 @@ Convert units before comparing mileages, and show the readings behind any drop.
 Cars under 3 years old (from Reg Date) are MOT exempt: no points off for missing MOT history.
 
 ## Filters
-Customer sets: minimum age/maximum age, maximum mileage, makes to include or exclude, and the highest selling price.
+Customer sets: minimum age/maximum age, maximum mileage, makes to include or exclude, and the highest max bid.
 
 Defaults for this customer, who mostly buys cars worth under £5,000 and some under £10,000 (all editable):
 - Skip cars under 6 years old **(builder's call: age)**.
-- Leave out cars with a selling price over £10,000.
+- Leave out cars whose max bid is over £20,000 (changed 2026-12-10 from a £10,000 selling price limit).
 - Price 10-years-and-older and 6-10-year cars in turn, older first.
 - Show the shortlist in two sections, under £5,000 first.
 
