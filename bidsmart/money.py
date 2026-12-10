@@ -19,6 +19,7 @@ class Settings:
     discount: float
     max_bid_limit: int | None
     postcode: str
+    min_bid: int
 
 
 @dataclass(frozen=True)
@@ -32,8 +33,9 @@ class Bid:
 
 
 def default_settings(rules: dict) -> Settings:
-    return Settings(**rules["settings"],
-                    max_bid_limit=rules["shortlist_defaults"]["max_bid_limit"])
+    defaults = rules["shortlist_defaults"]
+    return Settings(**rules["settings"], max_bid_limit=defaults["max_bid_limit"],
+                    min_bid=defaults["min_bid"])
 
 
 def max_bid(median: int, vat: str, settings: Settings, rules: dict) -> Bid:

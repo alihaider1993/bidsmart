@@ -140,6 +140,17 @@ def test_keeps_searching_for_cheaper_cars_after_enough_dearer_ones():
     assert shortlist.left_out[0].note == "Qualifies, but 2 others come first"
 
 
+def test_max_bid_under_the_minimum_loses_the_place_to_the_next_car():
+    prices = Prices(LOW=2000, EDGE=2695, U=2000)  # max bids 340, 1,000 (the minimum) and 340
+
+    shortlist = build([result("LOW"), result("EDGE"), ungraded("U")], prices, size=1)
+
+    assert regs(shortlist.cars) == ["EDGE"]
+    assert shortlist.cars[0].bid.max_bid == 1000
+    assert shortlist.left_out[0].note == "Max bid is under the £1,000 minimum"
+    assert shortlist.not_graded[0].note == "Max bid is under the £1,000 minimum"
+
+
 def test_dearer_cars_fill_the_places_cheaper_ones_do_not():
     shortlist = build([result(reg) for reg in "ABC"], Prices(A=8000, B=4000, C=9000), size=2)
 

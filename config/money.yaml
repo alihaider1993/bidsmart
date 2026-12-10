@@ -6,6 +6,7 @@ shortlist_defaults:
   min_age: 6                # newer cars are not searched
   older_group_age: 10       # this age and over takes turns with the rest
   max_bid_limit: 20000      # cars with a higher max bid are left out
+  min_bid: 1000             # and so are cars with a lower one
   lower_section_below: 5000 # shortlist section shown first
 
 # Starting values the customer can change.

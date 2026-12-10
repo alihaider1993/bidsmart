@@ -73,10 +73,11 @@ Convert units before comparing mileages, and show the readings behind any drop.
 Cars under 3 years old (from Reg Date) are MOT exempt: no points off for missing MOT history.
 
 ## Filters
-Customer sets: minimum age/maximum age, maximum mileage, makes to include or exclude, and the highest max bid.
+Customer sets: minimum age/maximum age, maximum mileage, makes to include or exclude, and the highest and lowest max bid.
 
 Defaults for this customer, who mostly buys cars worth under £5,000 and some under £10,000 (all editable):
 - Skip cars under 6 years old **(builder's call: age)**.
+- Leave out cars whose max bid is under £1,000 (added 2026-12-10).
 - Leave out cars whose max bid is over £20,000 (changed 2026-12-10 from a £10,000 selling price limit).
 - Price 10-years-and-older and 6-10-year cars in turn, older first.
 - Show the shortlist in two sections, under £5,000 first.

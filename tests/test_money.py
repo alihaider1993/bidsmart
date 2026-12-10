@@ -12,6 +12,7 @@ SETTINGS = default_settings(RULES)
 def test_default_settings():
     assert (SETTINGS.transport, SETTINGS.preparation, SETTINGS.discount) == (200, 300, 0.05)
     assert (SETTINGS.max_bid_limit, SETTINGS.postcode) == (20000, "SL4 4QF")
+    assert SETTINGS.min_bid == 1000
 
 
 @pytest.mark.parametrize("vat, expected", [("Margin", 7460), ("Qualifying", 7460), ("Commercial", 6216)])

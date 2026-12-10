@@ -37,3 +37,14 @@ def test_file_from_an_earlier_version_keeps_the_customers_costs(tmp_path):
     saved = load_settings(path)
 
     assert (saved.transport, saved.max_bid_limit) == (250, 20000)
+
+
+def test_file_saved_before_the_minimum_bid_keeps_the_customers_costs(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(
+        '{"settings": {"transport": 250, "preparation": 300, "discount": 0.05, '
+        '"max_bid_limit": 15000, "postcode": "SL4 4QF"}}', encoding="utf-8")
+
+    saved = load_settings(path)
+
+    assert (saved.transport, saved.max_bid_limit, saved.min_bid) == (250, 15000, 1000)

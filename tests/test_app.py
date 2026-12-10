@@ -113,6 +113,10 @@ def test_typed_price_adds_the_car_to_the_shortlist(monkeypatch):
     assert regs(app) == [["NOPRICE"], ["GOOD", "NOGRADE"], ["BLANK"], ["DROPPED"]]
 
 
+def test_lowest_max_bid_starts_at_1000():
+    assert page().number_input(key="min_bid").value == 1000
+
+
 def test_changed_money_values_are_saved(monkeypatch):
     fake_run(monkeypatch)
     app = upload(page())

@@ -95,11 +95,13 @@ def _priced(line: Line, price: Price, settings: Settings, rules: dict) -> Line:
         note = "Not worth bidding: nothing left after profit and costs"
     elif limit is not None and bid.max_bid > limit:
         note = f"Max bid is over the £{limit:,} limit"
+    elif bid.max_bid < settings.min_bid:
+        note = f"Max bid is under the £{settings.min_bid:,} minimum"
     return replace(line, price=price, bid=bid, note=note)
 
 
 def reprice(line: Line, typed_price: int, settings: Settings, rules: dict) -> Line:
-    """Bid from an asking price the customer typed. The bid limit is not applied."""
+    """Bid from an asking price the customer typed. The highest and lowest bid rules are not applied."""
     car = line.result.car
     if car.vat not in VAT_MARKERS:
         return line

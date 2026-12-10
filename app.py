@@ -45,6 +45,7 @@ def sidebar():
         include = st.text_input("Only these makes (comma separated)", key="include")
         exclude = st.text_input("Never these makes (comma separated)", key="exclude")
         highest = pounds_box("Highest max bid", start.max_bid_limit, "max_bid_limit")
+        lowest = pounds_box("Lowest max bid", start.min_bid, "min_bid")
         st.header("Your costs")
         transport = pounds_box("Transport", start.transport, "transport")
         preparation = pounds_box("Preparation", start.preparation, "preparation")
@@ -56,7 +57,7 @@ def sidebar():
     filters = Filters(min_age, max_age, max_miles, _makes(include), _makes(exclude))
     if not postcode:
         return filters, None
-    return filters, Settings(transport, preparation, discount / 100, highest, postcode)
+    return filters, Settings(transport, preparation, discount / 100, highest, postcode, lowest)
 
 
 def _makes(text: str) -> tuple[str, ...]:

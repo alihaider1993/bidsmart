@@ -21,6 +21,8 @@ def load_settings(path: Path) -> Settings | None:
         # Files saved before the limit moved from selling price to max bid.
         if values.pop("max_selling_price", None) is not None:
             values["max_bid_limit"] = default_settings(load_money_rules()).max_bid_limit
+        # Files saved before there was a minimum bid.
+        values.setdefault("min_bid", default_settings(load_money_rules()).min_bid)
         return Settings(**values)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
