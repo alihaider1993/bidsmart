@@ -1,0 +1,122 @@
+# BidSmart
+
+Tells a used car dealer which cars in a Manheim UK auction export are worth bidding on, and the most to bid on each.
+
+Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the page open in a web browser.
+
+**Input:** a Manheim search-results `.xlsx` (up to 500 cars).
+**Output:** up to 40 cars, each with a maximum bid based on AutoTrader asking prices.
+
+## What it does
+
+- Checks every car against the DVLA and the DVSA MOT history, and drops the red flags (write-offs, export markers, mileage that goes backwards).
+- Scores and ranks the rest, then prices the best ones from comparable AutoTrader adverts.
+- Works out a max bid you can check line by line. Cars selling under £5,000 come first.
+- **My Picks:** the cars you will bid on, grouped by sale day, with a total and an Excel download.
+- **Google Calendar:** each pick with a sale date gets an entry showing the price to stop at, with reminders. Removing the pick deletes it.
+- **Settings:** costs, postcode, filters and bid limits.
+- **Phone access** on the office Wi-Fi, behind a passcode.
+
+No AI model is used: every figure comes from fixed rules in `config/`.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Manheim export] --> B[Filter by age,<br>miles and make]
+    B --> C[DVLA and DVSA<br>checks]
+    C --> D[Drop, score<br>and rank]
+    D --> E[AutoTrader<br>prices]
+    E --> F[Max bids]
+    F --> G[Web page,<br>My Picks, Excel]
+    G --> H[Google Calendar]
+```
+
+The max bid for a VAT-registered buyer:
+
+| VAT marker | Max bid |
+|---|---|
+| Margin or Qualifying | selling price − 1.2 × (profit + costs) |
+| Commercial | selling price ÷ 1.2 − profit − costs |
+
+Selling price is the median asking price less a discount. Costs are the buyer fee, transport and preparation.
+
+## Install on the dealer's PC
+
+Follow [INSTALL.md](INSTALL.md). To build the zip it refers to:
+
+```powershell
+.venv\Scripts\python.exe make_package.py   # writes output\BidSmart-install.zip
+```
+
+The zip holds only the program. Keys and Google files are copied by hand.
+
+## Set up for development
+
+Needs Windows and Python 3.12.
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock
+.venv\Scripts\python.exe -m playwright install chromium
+copy .env.example .env      # then fill in the DVLA and DVSA keys
+.venv\Scripts\python.exe app.py
+```
+
+The page opens at http://127.0.0.1:8765.
+
+| Task | Command |
+|---|---|
+| Run the tests | `.venv\Scripts\python.exe -m pytest -q` |
+| Run an export from the command line | `.venv\Scripts\python.exe main.py "data\export.xlsx"` |
+| Checks only, no AutoTrader | add `--no-prices` |
+
+### Keys and secrets
+
+| File | Holds | Needed for |
+|---|---|---|
+| `.env` | DVLA and DVSA keys (names in `.env.example`) | checking cars |
+| `credentials.json` | Google OAuth client, type "Desktop app", with the Calendar API enabled | calendar reminders (optional) |
+
+Both are git-ignored, as are `data/`, `cache/` and `output/`, which hold customer data. Set the Google app's publishing status to "In production", or the sign-in expires every 7 days.
+
+## Configuration
+
+| File | Sets |
+|---|---|
+| `config/scoring.yaml` | what drops a car and what takes points off |
+| `config/money.yaml` | profit targets, buyer fees, default costs, list size and search limit |
+| `config/autotrader.yaml` | how Manheim names map to AutoTrader searches |
+| `config/mot_wording.yaml` | short wording for MOT fails and advisories |
+
+## Project layout
+
+```
+app.py              starts the page
+main.py             command-line run
+bidsmart/
+  loader, filters   read and narrow the export
+  dvla, dvsa        vehicle and MOT lookups
+  scorer, ranking   drop, score and order
+  autotrader        comparable prices
+  money, shortlist  max bids and the list
+  picks, gcal       My Picks and calendar reminders
+  web, web_static/  the page
+config/             rules and values
+tests/              pytest
+```
+
+The design and its decisions are in [PLAN.md](PLAN.md).
+
+## AutoTrader use
+
+Prices are read from AutoTrader's public search pages in a visible browser, slowly and only for candidate cars: at most 60 graded cars a run, plus cars with no grade. If AutoTrader blocks or shows a CAPTCHA, BidSmart stops and marks the price missing. It never tries to get around a block.
+
+## Limits
+
+- Max bids are **estimates**. The VAT working has **not yet been confirmed by an accountant**.
+- **No repair cost** is taken off. Inspect the car first.
+- Asking prices are not sale prices.
+- Manheim gives a sale date but no time, and some cars have no date.
+- The phone connection is not encrypted; use it on a trusted office network only.
+- BCA exports are not supported.
