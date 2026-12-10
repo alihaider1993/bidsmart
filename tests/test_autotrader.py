@@ -156,6 +156,18 @@ def test_same_engine_comes_before_other_engines():
     assert used(*other, *same) == [7000] * 5
 
 
+@pytest.mark.parametrize("engine,title", [
+    ("1.3L", "1.33 SE Euro 6 5dr"), ("1.2L", "1.25 SE Euro 6 5dr"), ("2.0L", "2 SE 2.0 5dr")])
+def test_engine_sizes_written_to_two_places_still_match(engine, title):
+    car = make_car(make="VAUXHALL", model="CORSA", derivative="SE 5dr", engine=engine,
+                   reg_date=date(2019, 3, 1), odometer_miles=40_000)
+    others = [block(title=f"{size} SE Euro 6 5dr", price="£9,000") for size in ("1.0", "1.6")]
+
+    found = summary(*others, *[block(title=title, price="£7,000")] * 5, car=car)
+
+    assert {advert.title for advert in found.comparables} == {title}
+
+
 def test_then_closest_trim():
     other = priced(9000, title="1.2 Elite Nav 5dr", miles="40,000")
     same = priced(7000, 7000, 7000, 7000, 7000, miles="49,000")

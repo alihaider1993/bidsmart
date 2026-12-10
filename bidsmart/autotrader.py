@@ -134,7 +134,7 @@ def summarise(adverts: list[Advert], car: Car) -> Price:
 def _distance(advert: Advert, car: Car) -> tuple:
     """How unlike our car an advert is. Compared in order: smaller is closer."""
     size = re.match(r"\d\.\d", car.engine or "")
-    other_engine = bool(size) and not re.search(rf"\b{re.escape(size[0])}\b", advert.title)
+    other_engine = bool(size) and not _same_engine(float(size[0]), advert.title)
     ours, theirs = _trim_words(car.derivative or ""), _trim_words(advert.title)
     if car.odometer_miles is None or advert.miles is None:
         miles_apart = CONFIG["mileage_range"]
@@ -142,6 +142,12 @@ def _distance(advert: Advert, car: Car) -> tuple:
         miles_apart = abs(advert.miles - car.odometer_miles)
     return (other_engine, len(ours - theirs), len(theirs - ours),
             abs(advert.year - car.reg_date.year), miles_apart)
+
+
+def _same_engine(litres: float, title: str) -> bool:
+    """Adverts give "1.33" or "1.25" where Manheim says 1.3 or 1.2."""
+    return any(abs(float(found) - litres) < 0.051
+               for found in re.findall(r"\b\d\.\d{1,2}\b", title))
 
 
 def _trim_words(derivative: str) -> set[str]:
