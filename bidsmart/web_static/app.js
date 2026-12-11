@@ -127,8 +127,12 @@ function riskNote(risk) {
 
 function removedAdverts(c) {
   if (!c.removed.length) return "";
-  return `<p><strong>Adverts Claude says are another version</strong> (${
-    c.removed_used ? "left out of the price" : "still in the price while you compare"}):</p>
+  const effect = {
+    used: "left out of the price",
+    compared: "still in the price while you compare",
+    "too few": "still in the price: too few other adverts to price from",
+  }[c.removed_state];
+  return `<p><strong>Adverts Claude says are another version</strong> (${effect}):</p>
     <ul>${c.removed.map(([title, price, why]) => `<li>${esc(title)}, ${gbp(price)}: ${esc(why)}</li>`).join("")}</ul>`;
 }
 
@@ -287,7 +291,7 @@ function settingsView() {
       <div class="fields"><label>Check that AutoTrader adverts are the same version of the car<select name="advert_check">${
         [["off", "Off"], ["compare", "Compare only"], ["use", "Use for bids"]]
           .map(([value, label]) => `<option value="${value}" ${value === s.advert_check ? "selected" : ""}>${label}</option>`).join("")}</select></label></div>
-      <p class="sub">Compare only: bids stay as they are, and a car shows what Claude would bid. Use for bids: Claude leaves out adverts for other versions, which can raise or lower a bid.</p>
+      <p class="sub">Compare only: bids stay as they are, and a car shows what Claude would bid. Use for bids: Claude leaves out adverts for other versions, which can raise or lower a bid, as long as at least 3 adverts are left.</p>
       <p class="sub">Sent to Anthropic: the car's description, age, miles and MOT history, and advert wording. Never the registration, lot or your postcode.</p></fieldset>
     <button class="main">Save settings</button> <span role="status">${ui.saved ? "Saved." : ""}</span>
   </form>`;

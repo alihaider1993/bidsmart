@@ -141,8 +141,8 @@ def summarise(adverts: list[Advert], car: Car, check=None, use: bool = False) ->
     if removed is None:
         return rules
     kept = [advert for advert in similar if advert not in [out for out, _ in removed]]
-    if not kept:  # nothing left to compare with: keep the rule price
-        return replace(rules, rules_median=rules.median)
+    if len(kept) < CONFIG["min_checked_adverts"]:  # too few left to price from
+        return replace(rules, removed=tuple(removed), rules_median=rules.median)
     checked = _range(kept, car)
     return replace(checked if use else rules, removed=tuple(removed), used_check=use,
                    checked_median=checked.median, rules_median=rules.median)

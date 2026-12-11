@@ -39,4 +39,7 @@ mileage_range: 10000
 # A price comes from this many of the closest adverts. Fewer is "low confidence".
 closest_adverts: 5
 
+# Claude's advert check may only set a price if this many adverts are left.
+min_checked_adverts: 3
+
 seconds_between_searches: 8

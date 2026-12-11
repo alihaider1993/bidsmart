@@ -315,12 +315,16 @@ def test_using_the_check_prices_from_the_adverts_that_remain():
         9000, 7000, 3, True)
 
 
-def test_removing_every_advert_keeps_the_rule_price():
-    both = drops("1.2 SE Euro 6 5dr", "1.2 SRi Euro 6 5dr")
+@pytest.mark.parametrize("titles,left", [
+    (("1.2 SE Euro 6 5dr", "1.2 SRi Euro 6 5dr"), 0), (("1.2 SRi Euro 6 5dr",), 2)])
+def test_fewer_than_three_adverts_left_cannot_set_a_price(titles, left):
+    adverts = [*MIXED[:left], *MIXED[3:]] if left else MIXED
 
-    price = summarise(parse_adverts(MIXED), CORSA, check=both, use=True)
+    price = summarise(parse_adverts(adverts), CORSA, check=drops(*titles), use=True)
 
-    assert (price.median, price.checked_median, price.removed) == (7000, None, ())
+    assert price.median == summarise(parse_adverts(adverts), CORSA).median
+    assert (price.checked_median, price.used_check) == (None, False)
+    assert len(price.removed) == len(adverts) - left
 
 
 def test_a_check_with_no_answer_leaves_the_price_alone():

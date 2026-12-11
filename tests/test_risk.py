@@ -61,3 +61,46 @@ def test_a_long_answer_is_cut_to_what_fits_a_card():
 
 def test_nothing_to_do_makes_no_calls():
     assert write_notes([], FakeClaude()) == {}
+
+
+# --- counting is done for Claude, not by it ---
+
+def described(*tests):
+    claude = FakeClaude()
+    write_notes([Line(Result(make_car(), "scored", 100, mot=tests))], claude)
+    return claude.asked[0][1]
+
+
+SPRING = "Nearside Rear Coil spring corroded  (5.3.1 (b) (i))"
+
+
+def test_a_retest_belongs_to_the_same_visit():
+    sent = described(
+        make_mot(date(2023, 9, 21), miles=20_000),
+        make_mot(date(2024, 9, 24), miles=23_000, passed=False, advisories=(SPRING,)),
+        make_mot(date(2024, 10, 2), miles=23_100, advisories=(SPRING,)))
+
+    assert "MOT visits: 2 (2023 to 2024)" in sent
+    assert "Visits with a fail: 1 (2024)" in sent
+    assert "Visits with nothing recorded: 1 (2023)" in sent
+    assert "Recorded at more than one visit: nothing" in sent
+    assert sent.count("Coil spring corroded") == 1
+    assert "2024-09-24 failed, then passed on retest, 23,100 miles" in sent
+
+
+def test_a_fault_seen_at_two_visits_is_listed_with_its_years():
+    sent = described(
+        make_mot(date(2024, 3, 1), advisories=(SPRING,)),
+        make_mot(date(2025, 3, 1), advisories=("Offside Rear Coil spring corroded both sides (5.3.1 (b) (i))",)),
+        make_mot(date(2026, 3, 1), advisories=("Rear Coil spring fractured or broken (5.3.1 (b) (i))",)))
+
+    assert "Recorded at more than one visit:\n  Nearside Rear Coil spring corroded: 2024, 2025\n" in sent
+    assert "Visits with nothing recorded: 0" in sent
+
+
+def test_the_same_fault_at_front_and_rear_is_not_one_repeat():
+    sent = described(
+        make_mot(date(2024, 3, 1), advisories=("Front Brake disc worn (1.1.14 (a) (i))",)),
+        make_mot(date(2025, 3, 1), advisories=("Rear Brake disc worn (1.1.14 (a) (i))",)))
+
+    assert "Recorded at more than one visit: nothing" in sent

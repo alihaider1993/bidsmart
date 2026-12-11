@@ -3,11 +3,11 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 389 tests pass.
+- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 394 tests pass.
 - Next: the owner makes the Google connection (`credentials.json`) and the calendar is tested against a real account; a live run from the new screen; then install on the owner's PC and ZAK Motors' PC (`python make_package.py` makes `output\BidSmart-install.zip`).
 - Start the page: `.venv\Scripts\python.exe app.py`.
 - 2026-12-10: the owner removed repair costs from the tool altogether.
-- 2026-12-10: Claude Haiku added for MOT risk notes and the advert version check (`docs/superpowers/plans/2026-12-10-claude-risk-notes-and-advert-check.md`). Trial on real cars 2026-12-11 (compare mode): 40 notes and 91 advert checks cost about $0.06; the checks added about 6 minutes. Of 10 notes checked by hand, none invented a fault but 4 miscounted or misdescribed how often. The check would change 17 of 40 bids, 11 of them resting on only 1 or 2 adverts, so it stays on compare. DVSA's public pages say nothing on passing MOT history to a processor: ask DVSA before handover.
+- 2026-12-10: Claude Haiku added for MOT risk notes and the advert version check (`docs/superpowers/plans/2026-12-10-claude-risk-notes-and-advert-check.md`). Trial on real cars 2026-12-11 (compare mode): 40 notes and 91 advert checks cost about $0.06; the checks added about 6 minutes. Of 10 notes checked by hand, none invented a fault but 4 miscounted or misdescribed how often. The check would change 17 of 40 bids, 11 of them resting on only 1 or 2 adverts, so it stays on compare. Then (same day) the code was made to count visits and repeat faults for Claude, and the check may only set a price with 3 or more adverts left: the notes were rerun (about 1p), the 10 had no miscounts but 3 loose wordings, and the check now changes 6 of 40 bids. DVSA's public pages say nothing on passing MOT history to a processor: ask DVSA before handover.
 - 2026-12-10: non-fault MOT notes are now ignored (`ignore_advisories` in `config/scoring.yaml`). Owner confirmed on GOV.UK that LL72FZB's drop is correct.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 

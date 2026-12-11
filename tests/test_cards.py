@@ -105,6 +105,18 @@ def test_when_the_check_is_used_the_card_shows_the_rule_bid():
     assert f"Checked by Claude, rules alone: £{was:,}" in chips(data)
 
 
+def test_when_too_few_adverts_are_left_the_card_says_so():
+    price = Price(ok=True, median=4500, matches=5, rules_median=4500, checked_median=None,
+                  removed=checked().price.removed)
+
+    data = card(priced(price=price), RULES, settings=SETTINGS)
+
+    assert data["removed_state"] == "too few"
+    assert not [text for text in chips(data) if "Claude" in text]
+    assert card(checked(), RULES)["removed_state"] == "compared"
+    assert card(checked(used=True), RULES)["removed_state"] == "used"
+
+
 def test_no_chip_when_the_check_changes_nothing():
     data = card(checked(checked_median=4500), RULES, settings=SETTINGS)
 

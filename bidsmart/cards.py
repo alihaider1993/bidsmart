@@ -25,7 +25,7 @@ def card(line: Line, rules: dict, risk: RiskNote | None = None,
         "risk": risk.model_dump() if risk else None,
         "removed": [[advert.title, advert.price, why] for advert, why in
                     (line.price.removed if line.price else ())],
-        "removed_used": bool(line.price and line.price.used_check),
+        "removed_state": _removed_state(line),
         "sell": bid.selling if bid else None, "max_bid": max_bid,
         "cheaper": bool(bid) and bid.selling < rules["shortlist_defaults"]["lower_section_below"],
         "sum": _sum(line) if max_bid else [],
@@ -54,6 +54,14 @@ def _chips(line: Line) -> list[list[str]]:
     chips += [[reason.rsplit(" (", 1)[0], "warn"] for reason in result.reasons
               if reason.startswith(("MOT due", "MOT expired"))]
     return chips + [[flag, "warn"] for flag in flags]
+
+
+def _removed_state(line: Line) -> str:
+    """What the removed adverts did to the price: used, compared or too few left."""
+    price = line.price
+    if price is None or price.checked_median is None:
+        return "too few"
+    return "used" if price.used_check else "compared"
 
 
 def _claude_chip(line: Line, rules: dict, settings: Settings | None) -> list[list[str]]:
