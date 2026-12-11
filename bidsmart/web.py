@@ -93,7 +93,7 @@ class App:
                 "blocked": bool(self.latest and self.latest.blocked),
                 "claude_problem": self.latest.claude_problem if self.latest else None,
                 "lower": self.rules["shortlist_defaults"]["lower_section_below"],
-                "picks": self.picks.all(),
+                "picks": self.picks.all(), "picks_problem": self.picks.problem,
                 "calendar": {"available": self.calendar.available(),
                              "connected": self.calendar.connected(), "error": self.picks.error},
             }

@@ -340,3 +340,18 @@ def test_a_claude_problem_is_shown_and_the_cars_still_come(site):
     now = state(site)
     assert regs(now["cars"]) == ["GOOD"] and now["job"]["error"] is None
     assert "401" in now["claude_problem"]
+
+
+def test_a_newer_file_that_drops_a_pick_warns_on_the_page_and_in_excel(site, monkeypatch):
+    upload(site)
+    post(site, "/api/pick", {"reg": "GOOD"})
+    dropped = [Result(make_car(reg="GOOD", event_date=SALE), "dropped", reasons=["Write-off marker"])]
+    monkeypatch.setattr(run, "check_export", lambda *args, **kwargs: dropped)
+
+    upload(site)
+
+    assert state(site)["picks"][0]["warning"] == {"stop": True, "text": "Do not bid: Write-off marker"}
+    sheet = openpyxl.load_workbook(io.BytesIO(site.get("/api/picks.xlsx").content)).active
+    row = dict(zip(*[[cell.value for cell in cells] for cells in sheet.iter_rows()]))
+    assert (row["Max bid"], row["Warning"]) == (None, "Do not bid: Write-off marker")
+    assert state(site)["picks_problem"] is None

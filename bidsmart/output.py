@@ -78,17 +78,20 @@ def write_picks(picks: list[dict], path: Path) -> None:
     sheet = book.active
     sheet.title = "My Picks"
     headings = ["Sale date", "Sale time", "Reg", "Car", "Year", "Miles", "Grade", "Lot",
-                "Location", "Max bid", "Selling price", "MOT expiry"]
+                "Location", "Max bid", "Selling price", "MOT expiry", "Warning"]
     _table(sheet, headings, [])
     for pick in picks:
-        car = pick["card"]
+        car, warning = pick["card"], pick.get("warning")
+        stop = bool(warning and warning["stop"])
         _append(sheet, [
             date.fromisoformat(car["sale"]) if car["sale"] else None, pick["time"] or None,
             car["reg"], car["name"], car["year"], car["miles"], car["grade"] or "Not graded",
-            car["lot"], car["place"], car["max_bid"], car["sell"], car["mot_expiry"]])
+            car["lot"], car["place"], None if stop else car["max_bid"], car["sell"],
+            car["mot_expiry"], warning["text"] if warning else None])
         for heading in ("Max bid", "Selling price"):
             sheet.cell(sheet.max_row, headings.index(heading) + 1).number_format = "£#,##0"
     sheet.column_dimensions["D"].width = 30
+    sheet.column_dimensions[get_column_letter(len(headings))].width = 50
     book.save(path)
 
 

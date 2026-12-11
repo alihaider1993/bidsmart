@@ -3,7 +3,7 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 380 tests pass.
+- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 389 tests pass.
 - Next: the owner makes the Google connection (`credentials.json`) and the calendar is tested against a real account; a live run from the new screen; then install on the owner's PC and ZAK Motors' PC (`python make_package.py` makes `output\BidSmart-install.zip`).
 - Start the page: `.venv\Scripts\python.exe app.py`.
 - 2026-12-10: the owner removed repair costs from the tool altogether.
@@ -44,7 +44,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 The 40 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 40 such cheaper cars are found, up to 60 graded searches in a run **(builder's call)**.
 
 ## My Picks and reminders (2026-12-10)
-- Picks are saved in `output/picks.json` and survive restarts and new uploads; a newer export updates a picked car's sale date and max bid.
+- Picks are saved in `output/picks.json` and survive restarts and new uploads; a newer export updates a picked car's sale date and max bid. If it drops the car or leaves nothing to bid, the pick and its calendar entry say "Do not bid"; if the car could not be priced again, they keep the old bid and say "not rechecked". A picks file that cannot be read is set aside, never written over. Calendar entries list the car's warnings.
 - Each pick with a sale date has a Google Calendar entry showing the reg and the price to stop at, with reminders at 6pm the day before and 8am on the day (email too, if ticked). Removing the pick deletes the entry. Manheim gives no sale time, so the customer types it.
 - Without Google connected, picks still work and are sent once connected.
 - Phone: on the office Wi-Fi only, behind a passcode (6 characters or more, 5 tries). Off until a passcode is set. Phones cannot upload or change settings. The connection is not encrypted, so it is for the office network only.

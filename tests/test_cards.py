@@ -109,3 +109,12 @@ def test_no_chip_when_the_check_changes_nothing():
     data = card(checked(checked_median=4500), RULES, settings=SETTINGS)
 
     assert not [text for text in chips(data) if "Claude" in text]
+
+
+def test_a_dropped_or_worthless_car_says_stop():
+    dropped = Line(Result(make_car(), "dropped", reasons=["Write-off marker"]))
+
+    assert card(dropped, RULES)["verdict"] == "stop"
+    assert card(priced(median=600), RULES)["verdict"] == "stop"
+    assert card(priced(), RULES)["verdict"] is None
+    assert card(Line(Result(make_car(), "scored", 100)), RULES)["verdict"] is None

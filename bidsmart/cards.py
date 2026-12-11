@@ -30,6 +30,8 @@ def card(line: Line, rules: dict, risk: RiskNote | None = None,
         "cheaper": bool(bid) and bid.selling < rules["shortlist_defaults"]["lower_section_below"],
         "sum": _sum(line) if max_bid else [],
         "note": note,
+        # "stop": dropped, or nothing left to bid. A missing price is not a reason to stop.
+        "verdict": "stop" if result.status == "dropped" or (bid and not max_bid) else None,
     }
 
 

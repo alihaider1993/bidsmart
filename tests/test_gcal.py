@@ -143,3 +143,12 @@ def test_entry_lists_what_to_check_when_there_is_a_note():
     body = event_body({**CARD, "risk": note}, "10:30", email=False)
 
     assert "Check: Underside; Brake pipes" in body["description"]
+
+
+def test_entry_carries_the_warnings_shown_on_the_car():
+    chips = [["Grade 4", "warn"], ["Few similar adverts", "warn"], ["V5 not held", "warn"],
+             ["Not graded", "bad"], ["Grade 2", "good"]]
+
+    body = event_body({**CARD, "chips": chips}, "10:30", email=False)
+
+    assert "Warnings: Grade 4; Few similar adverts; V5 not held" in body["description"]

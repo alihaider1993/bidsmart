@@ -101,7 +101,9 @@ function login(message = "") {
 }
 
 const pickedRegs = () => new Set(data.picks.map((p) => p.card.reg));
-const total = () => data.picks.reduce((sum, p) => sum + p.card.max_bid, 0);
+const stopped = (p) => Boolean(p.warning?.stop);
+const toBid = () => data.picks.filter((p) => !stopped(p));
+const total = () => toBid().reduce((sum, p) => sum + p.card.max_bid, 0);
 
 function pickButton(c) {
   const on = pickedRegs().has(c.reg);
@@ -221,9 +223,10 @@ function pickRow(pick) {
   const calendar = !data.calendar.connected ? "" : pick.in_calendar ? "In your calendar"
     : c.sale ? "Not in your calendar yet" : "No sale date, so no calendar entry";
   return `<div class="row"><div><span class="plate">${esc(c.reg)}</span><br>${esc(c.name)}
-      <p class="sub">${esc([place, calendar].filter(Boolean).join(" · "))}</p></div>
+      <p class="sub">${esc([place, calendar].filter(Boolean).join(" · "))}</p>
+      ${pick.warning ? `<p class="why">${esc(pick.warning.text)}</p>` : ""}</div>
     <div>${c.sale ? `<label>Sale time<input type="time" value="${esc(pick.time)}" data-time="${esc(c.reg)}" data-focus="time-${esc(c.reg)}"></label>` : ""}</div>
-    <div class="bid">Stop at<b>${gbp(c.max_bid)}</b></div>
+    <div class="bid">${stopped(pick) ? "<b>Do not bid</b>" : `Stop at<b>${gbp(c.max_bid)}</b>`}</div>
     <button type="button" data-remove="${esc(c.reg)}" aria-label="Remove ${esc(c.reg)}">Remove</button></div>`;
 }
 
@@ -233,7 +236,7 @@ function picksView() {
   }
   const days = [...new Set(data.picks.map((p) => p.card.sale))];
   return `<h1>My Picks</h1><p class="sub">Grouped by sale day, soonest first.</p>
-    <div class="box totals"><div><b>${data.picks.length}</b><span>cars to bid on</span></div>
+    <div class="box totals"><div><b>${toBid().length}</b><span>${toBid().length === 1 ? "car" : "cars"} to bid on</span></div>
       <div><b>${gbp(total())}</b><span>total if you won every one at the max bid</span></div></div>
     <div class="box">${calendarLine()}<p class="sub">Manheim's file gives the sale day, not the time. Type the time if you know it.</p></div>
     ${days.map((d) => `<h3>${d ? esc(longDay(d)) : "Sale date not announced"}${
@@ -308,12 +311,13 @@ function chrome() {
   if (ui.error) notices.push(["bad", ui.error]);
   if (data.job.error) notices.push(["bad", data.job.error]);
   if (data.blocked && ui.view === "cars") notices.push(["", "AutoTrader stopped the searches. Cars it did not price are under “Left off the list”; you can type their prices in."]);
+  if (data.picks_problem) notices.push(["bad", data.picks_problem]);
   if (data.claude_problem && ui.view === "cars") notices.push(["", data.claude_problem]);
   document.getElementById("notices").innerHTML = notices.map(([tone, text]) =>
     `<div class="notice ${tone}" ${tone === "bad" ? 'role="alert"' : ""}>${esc(text)}</div>`).join("");
   const bar = document.getElementById("bar");
   bar.hidden = !data.picks.length || ui.view !== "cars";
-  bar.innerHTML = `<span>${data.picks.length} picked · ${gbp(total())}</span><button type="button" data-view="picks">View My Picks</button>`;
+  bar.innerHTML = `<span>${toBid().length} to bid on · ${gbp(total())}</span><button type="button" data-view="picks">View My Picks</button>`;
 }
 
 function draw() {
@@ -368,8 +372,6 @@ document.addEventListener("change", async (event) => {
   if (target.id === "sort") {
     ui.sort = target.value;
     document.getElementById("results").innerHTML = results();
-  } else if (target.dataset.time) {
-    act("/api/time", { reg: target.dataset.time, time: target.value });
   } else if (target.id === "file" && target.files[0]) {
     const file = target.files[0];
     ui.view = "cars";
@@ -377,6 +379,16 @@ document.addEventListener("change", async (event) => {
     target.value = "";
   }
 });
+
+// A time box reports a change after each digit typed, so the time is saved when
+// the box is left, or on Enter.
+function saveTime(box) {
+  if (!box.dataset?.time || !data || !box.isConnected) return;
+  const pick = data.picks.find((p) => p.card.reg === box.dataset.time);
+  if (pick && box.value !== pick.time) act("/api/time", { reg: box.dataset.time, time: box.value });
+}
+document.addEventListener("focusout", (event) => saveTime(event.target));
+document.addEventListener("keydown", (event) => { if (event.key === "Enter") saveTime(event.target); });
 
 // What the customer opened stays open when the screen is redrawn. Only their
 // clicks count: a search also opens groups, and clearing it should close them.

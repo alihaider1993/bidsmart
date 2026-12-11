@@ -17,6 +17,8 @@
 5. Press **Add to My Picks** on the cars you want to bid on.
 6. In **My Picks**, type the sale time if you know it.
 
+If a later file drops a car you picked, My Picks and the calendar say **Do not bid** and why. **Not rechecked** means the later file could not price it, so the old bid is shown.
+
 Your costs, postcode and limits are under **Settings**. Changes apply to the next file you upload.
 
 ## Claude (AI)

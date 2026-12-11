@@ -25,7 +25,7 @@ class CalendarError(Exception):
     pass
 
 
-def event_body(card: dict, sale_time: str, email: bool) -> dict:
+def event_body(card: dict, sale_time: str, email: bool, warning: dict | None = None) -> dict:
     """The calendar entry for a pick. Reminders: 18:00 the day before, 08:00 on the day."""
     start = datetime.fromisoformat(f"{card['sale']}T{sale_time or UNSET_TIME}")
     morning = start.replace(hour=8, minute=0)
@@ -33,13 +33,19 @@ def event_body(card: dict, sale_time: str, email: bool) -> dict:
     minutes = [int((start - at).total_seconds() // 60) for at in (day_before, morning) if at <= start]
     methods = ("popup", "email") if email else ("popup",)
     summary = f"Bid on {card['reg']}: stop at £{card['max_bid']:,}"
+    if warning:
+        summary = f"Do not bid on {card['reg']}" if warning["stop"] else f"{summary} (not rechecked)"
+    # "Not graded" has a line of its own.
+    chips = [text for text, tone in card.get("chips", ()) if tone != "good" and text != "Not graded"]
     miles = f"{card['miles']:,} miles" if card["miles"] is not None else "miles unknown"
     where = ", ".join(part for part in (f"Lot {card['lot']}" if card["lot"] else None, card["place"]) if part)
     checks = (card.get("risk") or {}).get("check")
-    lines = [f"{card['name']}, {card['year']}, {miles}",
+    lines = [warning["text"] if warning else None,
+             f"{card['name']}, {card['year']}, {miles}",
              f"Grade {card['grade']}" if card["grade"] else "Not graded: look at it first",
              where,
              f"MOT expires {card['mot_expiry']}" if card["mot_expiry"] else None,
+             f"Warnings: {'; '.join(chips)}" if chips else None,
              f"Check: {'; '.join(checks)}" if checks else None,
              "The price to stop at is an estimate. Check the car before bidding."]
     return {
