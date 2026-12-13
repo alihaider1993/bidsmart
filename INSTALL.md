@@ -4,7 +4,7 @@
 
 1. Install **Python 3.12** from https://www.python.org/downloads/windows/ ("Windows installer (64-bit)").
 2. If you downloaded the BidSmart zip from email or the web: right-click it, choose **Properties**, tick **Unblock** if it is there, then **OK**.
-3. Right-click the zip, choose **Extract All**, and extract to your Documents folder.
+3. Right-click the zip, choose **Extract All**, and extract to `C:\` so the folder is `C:\BidSmart`. Do not use Documents or Desktop: Windows often syncs them to OneDrive, which would upload your keys and Google sign-in.
 4. Open the `BidSmart` folder and double-click **setup.bat**. It takes a few minutes and puts a **BidSmart** shortcut on the Desktop.
 5. Copy the files your supplier gives you into the `BidSmart` folder: `.env` (the keys) and `credentials.json` (for Google Calendar).
 
