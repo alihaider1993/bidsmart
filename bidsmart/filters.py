@@ -36,3 +36,31 @@ def exclusion_reason(car: Car, filters: Filters, today: date) -> str | None:
     if make in excluded or (included and make not in included):
         return "Excluded make"
     return None
+
+
+def repeat_listings(cars: list[Car], today: date) -> dict[int, str]:
+    """Position -> why, for every row that lists a registration already listed.
+
+    The registration is unique, so one row is kept: the soonest sale still to
+    come, then one with no sale date, then the most recent sale that has passed.
+    """
+    def preference(position: int) -> tuple:
+        sale = cars[position].event_date
+        if sale is None:
+            return (1, 0, position)
+        if sale >= today:
+            return (0, sale.toordinal(), position)
+        return (2, -sale.toordinal(), position)
+
+    by_reg: dict[str, list[int]] = {}
+    for position, car in enumerate(cars):
+        by_reg.setdefault(car.reg, []).append(position)
+    skipped = {}
+    for positions in by_reg.values():
+        kept = min(positions, key=preference)
+        lot = cars[kept].lot_no
+        for position in positions:
+            if position != kept:
+                skipped[position] = ("Same registration listed again; the listing"
+                                     + (f" in lot {lot}" if lot else "") + " is used")
+    return skipped

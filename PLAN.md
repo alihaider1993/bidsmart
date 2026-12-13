@@ -3,7 +3,7 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 397 tests pass.
+- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 400 tests pass.
 - Next: the owner makes the Google connection (`credentials.json`) and the calendar is tested against a real account; a live run from the new screen; then install on the owner's PC and ZAK Motors' PC (`python make_package.py` makes `output\BidSmart-install.zip`).
 - Start the page: `.venv\Scripts\python.exe app.py`.
 - 2026-12-10: the owner removed repair costs from the tool altogether.
@@ -34,7 +34,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 
 ## Flow
 1. Customer uploads the export and sets filters and money values.
-2. Filter by age, mileage and make. Hide sales dated before today; mark today's "check sale time". Keep cars with no event date **(builder's call)**.
+2. A registration is unique: if an export lists one twice, only one row is used (the soonest sale still to come, else one with no date, else the latest that passed) and the other is set aside as filtered (owner, 2026-12-13). Then filter by age, mileage and make. Hide sales dated before today; mark today's "check sale time". Keep cars with no event date **(builder's call)**.
 3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days). DVLA allows only 2 requests a second on a new key, so its calls are paced: about 8 minutes for 1,000 uncached cars.
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Rank the scored cars, older and newer taking turns.

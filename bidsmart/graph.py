@@ -11,7 +11,7 @@ from langgraph.types import Send
 
 from bidsmart.dvla import DvlaAuthError, DvlaResult
 from bidsmart.dvsa import DvsaAuthError, DvsaResult, MotTest
-from bidsmart.filters import Filters, exclusion_reason
+from bidsmart.filters import Filters, exclusion_reason, repeat_listings
 from bidsmart.loader import load_export
 from bidsmart.models import Car
 from bidsmart.scorer import load_rules, score_car, use_mot_mileage
@@ -56,8 +56,10 @@ def run_pipeline(
 
     def load(state: State) -> dict:
         to_check, filtered = [], []
-        for position, car in enumerate(load_export(path)[:limit]):
-            reason = exclusion_reason(car, filters, today)
+        listed = load_export(path)[:limit]
+        repeats = repeat_listings(listed, today)
+        for position, car in enumerate(listed):
+            reason = repeats.get(position) or exclusion_reason(car, filters, today)
             if reason:
                 filtered.append((position, Result(car, "filtered", reasons=[reason])))
             else:

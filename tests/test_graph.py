@@ -134,3 +134,41 @@ def test_blank_grade_and_odometer_are_checked_using_the_mot_mileage(tmp_path):
 
     assert (result.status, result.car.odometer_miles) == ("ungraded", 59_000)
     assert "Miles are from the MOT on 20/09/2026, not the listing" in result.flags
+
+
+# --- the same registration listed twice ---
+
+def test_a_registration_listed_twice_is_checked_and_shown_once(tmp_path):
+    asked = []
+    path = export(tmp_path, {"Reg No.": "AB12CDE", "Lot No": "1"}, {"Reg No.": "OTHER"},
+                  {"Reg No.": "ab12 cde", "Lot No": "2"})
+
+    results = run(path, dvla=lambda reg: asked.append(reg) or make_dvla())
+
+    assert [(r.car.reg, r.car.lot_no, r.status) for r in results if r.car.reg == "AB12CDE"] == [
+        ("AB12CDE", "1", "scored"), ("AB12CDE", "2", "filtered")]
+    assert "listed again" in results[2].reasons[0]
+    assert sorted(asked) == ["AB12CDE", "OTHER"]
+
+
+def test_the_listing_with_the_soonest_sale_still_to_come_is_kept(tmp_path):
+    later, sooner, past = (
+        (TODAY + timedelta(days=days)).strftime("%d/%m/%Y") for days in (12, 5, -2))
+    path = export(
+        tmp_path, {"Lot No": "LATER", "Event date": later}, {"Lot No": "PAST", "Event date": past},
+        {"Lot No": "SOONER", "Event date": sooner}, {"Lot No": "NODATE"})
+
+    results = run(path)
+
+    assert [(r.car.lot_no, r.status) for r in results] == [
+        ("LATER", "filtered"), ("PAST", "filtered"), ("SOONER", "scored"), ("NODATE", "filtered")]
+
+
+def test_when_every_listing_has_passed_the_latest_is_the_one_reported(tmp_path):
+    early, late = ((TODAY - timedelta(days=days)).strftime("%d/%m/%Y") for days in (5, 2))
+    path = export(tmp_path, {"Lot No": "EARLY", "Event date": early}, {"Lot No": "LATE", "Event date": late})
+
+    results = run(path)
+
+    reasons = {r.car.lot_no: r.reasons[0] for r in results}
+    assert "listed again" in reasons["EARLY"] and "Sale" in reasons["LATE"]
