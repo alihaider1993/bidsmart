@@ -1,0 +1,3 @@
+# Everything needed to run the tests. The customer install uses requirements.lock only.
+-r requirements.txt
+pytest==9.2.0

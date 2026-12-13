@@ -15,3 +15,6 @@ output/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# browser tool scratch files
+.playwright-mcp/

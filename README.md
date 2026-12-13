@@ -93,6 +93,7 @@ The page opens at http://127.0.0.1:8765.
 
 | Task | Command |
 |---|---|
+| Install the test tools (once) | `.venv\Scripts\python.exe -m pip install -r requirements-dev.txt` |
 | Run the tests | `.venv\Scripts\python.exe -m pytest -q` |
 | Run an export from the command line | `.venv\Scripts\python.exe main.py "data\export.xlsx"` |
 | Checks only, no AutoTrader | add `--no-prices` |
