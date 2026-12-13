@@ -7,6 +7,10 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 **Input:** a Manheim search-results `.xlsx` (up to 500 cars).
 **Output:** up to 40 cars, each with a maximum bid based on AutoTrader asking prices.
 
+![BidSmart's Today's cars screen, showing cars with a maximum bid and a Claude risk note](docs/images/todays-cars.png)
+
+*The Today's cars screen. The cars, registrations and prices are made up.*
+
 ## The problem
 
 Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
