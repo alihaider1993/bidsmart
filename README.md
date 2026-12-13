@@ -7,6 +7,17 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 **Input:** a Manheim search-results `.xlsx` (up to 500 cars).
 **Output:** up to 40 cars, each with a maximum bid based on AutoTrader asking prices.
 
+## The problem
+
+Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
+
+## What the client asked for
+
+Cut the time spent reviewing each car, using workflows and AI to shortlist the cars worth bidding on and reselling at a profit. BidSmart does this in two layers:
+
+- **Workflow (fixed rules):** checks every car, scores and ranks them, prices the best from AutoTrader, and works out a maximum bid. These steps decide the shortlist and the bids, so every figure can be checked.
+- **AI (Claude Haiku):** reads each shortlisted car's MOT history and writes a short note on what to inspect, and checks that the AutoTrader adverts behind a price are the same version of the car.
+
 ## What it does
 
 - Checks every car against the DVLA and the DVSA MOT history, and drops the red flags (write-offs, export markers, mileage that goes backwards).
