@@ -3,7 +3,7 @@
 Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with the owner and can be changed.
 
 ## Where we are (2026-12-10)
-- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 394 tests pass.
+- Steps 1-12 done. 2026-12-10: the Streamlit page was replaced by ZAK Motors' own screen, with My Picks, Google Calendar reminders, Settings and phone access (`docs/superpowers/plans/2026-12-10-new-screen-picks-calendar.md`). 397 tests pass.
 - Next: the owner makes the Google connection (`credentials.json`) and the calendar is tested against a real account; a live run from the new screen; then install on the owner's PC and ZAK Motors' PC (`python make_package.py` makes `output\BidSmart-install.zip`).
 - Start the page: `.venv\Scripts\python.exe app.py`.
 - 2026-12-10: the owner removed repair costs from the tool altogether.
@@ -12,7 +12,7 @@ Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with th
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 
 ## Purpose
-A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF), a VAT-registered car buyer, takes a Manheim UK search export (up to 500 cars) and needs to know which are worth bidding on (up to 40) and the most to bid on each. They run the tool themselves.
+A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF), a VAT-registered car buyer, takes a Manheim UK search export (up to 1,000 cars) and needs to know which are worth bidding on (up to 100) and the most to bid on each. They run the tool themselves.
 
 **Goals:** a trustworthy shortlist; a max bid the customer can check line by line; usable without a developer.
 
@@ -35,13 +35,13 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 ## Flow
 1. Customer uploads the export and sets filters and money values.
 2. Filter by age, mileage and make. Hide sales dated before today; mark today's "check sale time". Keep cars with no event date **(builder's call)**.
-3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days). DVLA allows only 2 requests a second on a new key, so its calls are paced: about 4 minutes for 500 uncached cars.
+3. DVLA and DVSA lookup per reg (about 10 in parallel, retry with delay on rate limits, cache 7 days). DVLA allows only 2 requests a second on a new key, so its calls are paced: about 8 minutes for 1,000 uncached cars.
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
-7. Calculate max bids, apply the max bid limit, show up to 40 cars plus the other lists. Download as Excel **(builder's call)**, with a "Keepers" column (Manheim's "Number of Keepers") after Miles, and with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
+7. Calculate max bids, apply the max bid limit, show up to 100 cars plus the other lists. Download as Excel **(builder's call)**, with a "Keepers" column (Manheim's "Number of Keepers") after Miles, and with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
 
-The 40 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 40 such cheaper cars are found, up to 60 graded searches in a run **(builder's call)**.
+The 100 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 100 such cheaper cars are found, up to 150 graded searches in a run **(builder's call)**. Owner, 2026-12-13: raised from 500 rows, 40 cars and 60 searches; the search limit is the builder's call and raises the AutoTrader load.
 
 ## My Picks and reminders (2026-12-10)
 - Picks are saved in `output/picks.json` and survive restarts and new uploads; a newer export updates a picked car's sale date and max bid. If it drops the car or leaves nothing to bid, the pick and its calendar entry say "Do not bid"; if the car could not be priced again, they keep the old bid and say "not rechecked". A picks file that cannot be read is set aside, never written over. Calendar entries list the car's warnings.

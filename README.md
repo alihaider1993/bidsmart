@@ -4,8 +4,8 @@ Tells a used car dealer which cars in a Manheim UK auction export are worth bidd
 
 Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the page open in a web browser.
 
-**Input:** a Manheim search-results `.xlsx` (up to 500 cars).
-**Output:** up to 40 cars, each with a maximum bid based on AutoTrader asking prices.
+**Input:** a Manheim search-results `.xlsx` (up to 1,000 cars).
+**Output:** up to 100 cars, each with a maximum bid based on AutoTrader asking prices.
 
 ![BidSmart's Today's cars screen, showing cars with a maximum bid and a Claude risk note](docs/images/todays-cars.png)
 
@@ -140,7 +140,7 @@ The design and its decisions are in [PLAN.md](PLAN.md).
 
 ## AutoTrader use
 
-Prices are read from AutoTrader's public search pages in a visible browser, slowly and only for candidate cars: at most 60 graded cars a run, plus cars with no grade. If AutoTrader blocks or shows a CAPTCHA, BidSmart stops and marks the price missing. It never tries to get around a block.
+Prices are read from AutoTrader's public search pages in a visible browser, slowly and only for candidate cars: at most 150 graded cars a run, plus cars with no grade. If AutoTrader blocks or shows a CAPTCHA, BidSmart stops and marks the price missing. It never tries to get around a block.
 
 ## Limits
 

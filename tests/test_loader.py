@@ -123,3 +123,11 @@ def test_a_car_without_a_numbered_grade_loads_with_no_grade(tmp_path, grade):
     (car,) = load_export(export(tmp_path, {"Vehicle Grade": grade}))
 
     assert car.grade is None
+
+
+def test_a_thousand_rows_load(tmp_path):
+    rows = [{"Reg No.": f"AB{n:04d}", "Lot No": str(n)} for n in range(1000)]
+
+    cars = load_export(export(tmp_path, *rows))
+
+    assert (len(cars), cars[-1].lot_no) == (1000, "999")

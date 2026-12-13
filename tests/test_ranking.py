@@ -58,7 +58,7 @@ def test_remaining_group_follows_when_the_other_runs_out():
 
 def test_default_shortlist_settings():
     assert RULES["shortlist_defaults"] == {
-        "size": 40, "max_searches": 60, "min_age": 6, "older_group_age": 10,
+        "size": 100, "max_searches": 150, "min_age": 6, "older_group_age": 10,
         "max_bid_limit": 20000, "min_bid": 1000, "lower_section_below": 5000}
 
 

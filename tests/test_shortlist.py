@@ -264,3 +264,19 @@ def test_limit_is_on_the_max_bid_not_the_selling_price():
     assert kept.bid.selling > 20_000 >= kept.bid.max_bid
     assert over.bid.max_bid > 20_000
     assert over.note == "Max bid is over the £20,000 limit"
+
+
+def test_by_default_a_hundred_cars_are_offered_from_a_big_export():
+    prices = Prices(default=4000)
+
+    shortlist = build([result(f"R{n}") for n in range(400)], prices)
+
+    assert (len(shortlist.cars), len(prices.searched)) == (100, 100)
+
+
+def test_by_default_the_search_limit_is_a_hundred_and_fifty_graded_cars():
+    prices = Prices(default=Price(ok=False, error="No similar cars"))
+
+    build([result(f"R{n}") for n in range(400)], prices)
+
+    assert len(prices.searched) == 150
