@@ -113,7 +113,7 @@ Defaults for this customer, who mostly buys cars worth under £5,000 and some un
 | Item | Value |
 |---|---|
 | Profit target | By selling price: under £5,000 £500; £5,000-9,999 £800; £10,000-19,999 £1,200; £20,000+ £2,000 |
-| Buyer fee | By selling price: under £5,000 £300; £5,000-15,000 £400; over £15,000 £500 **(builder's call: bands)**. Own line in output |
+| Buyer fee | By selling price: under £5,000 £300; £5,000-15,000 £400; over £15,000 £500 **(builder's call: bands; owner, 2026-12-13: approximate and fine for this project)**. Own line in output |
 | Transport | £200 flat per car |
 | Preparation | £300 per car |
 | Asking-price discount | 5% |
@@ -152,6 +152,7 @@ bidsmart/ (loader.py, dvla.py, dvsa.py, scorer.py, ranking.py, autotrader.py, mo
 ## Before handover
 - DVSA revokes an API key unused for 90 days, and the client secret expires every 2 years. The handover notes must say so.
 - Test the installer on a PC with Windows Smart App Control on. It blocks some unsigned Python files (it blocked pandas 3.1.2 during setup).
-- Accountant confirms the VAT formulas.
+- Accountant confirms the VAT formulas. Owner, 2026-12-13: Manheim invoices show 0 VAT, which I read as no VAT on top of the hammer price for Qualifying cars, so treating them like Margin is right. Not yet confirmed for Commercial cars, where the formula adds VAT to the hammer price.
+- DVSA confirmed (owner, 2026-12-13) that sending MOT history, without the registration, to Anthropic is OK.
 - Google connection made, and checked that the sign-in still works after more than 7 days.
 - Check that the DVLA and DVSA terms allow the owner's keys to be used on the customer's PC.
