@@ -25,7 +25,8 @@ from bidsmart.dvla import DvlaAuthError
 from bidsmart.dvsa import DvsaAuthError
 from bidsmart.filters import Filters
 from bidsmart.gcal import CalendarError
-from bidsmart.latest import Latest, load_latest, save_latest
+from bidsmart.history import SessionStore
+from bidsmart.latest import Latest
 from bidsmart.loader import NotAManheimExport
 from bidsmart.money import Settings, default_settings
 from bidsmart.output import write_excel, write_picks
@@ -41,12 +42,14 @@ PAGES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/logo.png": ("logo.png", "image/png")}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_UPLOAD = 10 * 1024 * 1024
+MAX_FILES = 4  # Manheim gives at most 500 cars a download
 MAX_FROM_PHONE = 4096
 MAX_TRIES, LOCK_SECONDS = 5, 15 * 60
 ADVERT_CHECKS = ("off", "compare", "use")
 CLAUDE_FAILED = "Claude could not be used, so some notes or advert checks are missing."
 # Only the PC running BidSmart may do these.
-LOCAL_ONLY = {"/api/upload", "/api/settings", "/api/google/connect", "/api/google/disconnect"}
+LOCAL_ONLY = {"/api/upload", "/api/settings", "/api/google/connect", "/api/google/disconnect",
+              "/api/session/delete"}
 
 
 class Refused(Exception):
@@ -63,12 +66,12 @@ class App:
         self.rules = load_money_rules()
         output = root / "output"
         self.settings_path = output / "settings.json"
-        self._latest_path = output / "latest.pkl"
+        self.history = SessionStore(output / "sessions")
+        self.history.import_single_run(output / "latest.pkl")  # kept by an earlier version
         self.calendar = calendar
         self.picks = PickStore(output / "picks.json", calendar,
                                email=lambda: store.load_options(self.settings_path)["email"])
-        self.latest: Latest | None = load_latest(self._latest_path)
-        self.job = {"running": False, "message": "", "error": None}
+        self.job = {"running": False, "message": "", "error": None, "session": None}
         self._lock = threading.RLock()
         self.sessions: set[str] = set()
         self._tries: dict[str, tuple[int, float]] = {}
@@ -84,14 +87,20 @@ class App:
     def settings(self) -> Settings:
         return store.load_settings(self.settings_path) or default_settings(self.rules)
 
-    def state(self, local: bool) -> dict:
+    def state(self, local: bool, session: str | None = None) -> dict:
+        """Everything the page shows. The cars are those of the upload asked for, if one is."""
         with self._lock:
-            cars, others = self.latest.cards(self.rules, date.today()) if self.latest else ([], [])
+            today = date.today()
+            files = self.history.list(today)
+            latest = self._open(session)[1] if session else None
+            cars, others = latest.cards(self.rules, today) if latest else ([], [])
             data = {
                 "local": local, "job": dict(self.job), "cars": cars, "others": others,
-                "file": self.latest.file if self.latest else None,
-                "blocked": bool(self.latest and self.latest.blocked),
-                "claude_problem": self.latest.claude_problem if self.latest else None,
+                "files": files,
+                "session": next((item for item in files if item["id"] == session), None),
+                "file": latest.file if latest else None,
+                "blocked": bool(latest and latest.blocked),
+                "claude_problem": latest.claude_problem if latest else None,
                 "lower": self.rules["shortlist_defaults"]["lower_section_below"],
                 "picks": self.picks.all(), "picks_problem": self.picks.problem,
                 "calendar": {"available": self.calendar.available(),
@@ -111,29 +120,31 @@ class App:
 
     # --- the daily run ---
 
-    def start_run(self, name: str, content: bytes) -> None:
+    def start_run(self, files: list[tuple[str, bytes]]) -> None:
+        """Check one or more Manheim files together, as a single upload."""
         with self._lock:
             if self.job["running"]:
                 raise Refused("A file is already being checked.", HTTPStatus.CONFLICT)
-            self.job = {"running": True, "message": "Reading the file", "error": None}
-        threading.Thread(target=self._run, args=(name, content), daemon=True).start()
+            self.job = {"running": True, "message": "Reading the file", "error": None, "session": None}
+        threading.Thread(target=self._run, args=(files,), daemon=True).start()
 
-    def _run(self, name: str, content: bytes) -> None:
-        error = None
+    def _run(self, files: list[tuple[str, bytes]]) -> None:
+        error = key = None
         try:
             missing = run.missing_keys()
             if missing:
                 raise Refused("These keys are missing from the .env file: " + ", ".join(missing))
-            self._build(name, content)
+            key = self._build(files)
         except (Refused, NotAManheimExport, DvlaAuthError, DvsaAuthError) as problem:
             error = str(problem)
         except Exception as problem:  # shown on the page; the details stay in the window
             traceback.print_exc()
             error = (f"Something went wrong ({type(problem).__name__}). Try again, and tell "
                      "your supplier if it repeats.")
-        self.job = {"running": False, "message": "", "error": error}
+        self.job = {"running": False, "message": "", "error": error, "session": key}
 
-    def _build(self, name: str, content: bytes) -> None:
+    def _build(self, files: list[tuple[str, bytes]]) -> str:
+        """Check, price and keep the cars as a new session; returns its id."""
         options = store.load_options(self.settings_path)
         filters = Filters(options["min_age"], options["max_age"], options["max_miles"],
                           _makes(options["include"]), _makes(options["exclude"]))
@@ -146,9 +157,14 @@ class App:
             self.job["message"] = f"AutoTrader search {number}: {car.make} {car.model} ({car.reg})"
 
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-            path = Path(folder) / "export.xlsx"
-            path.write_bytes(content)
-            results = run.check_export(path, filters, date.today(), on_progress=checked)
+            paths = []
+            for number, (name, content) in enumerate(files):
+                path = Path(folder) / str(number) / _disk_name(name)
+                path.parent.mkdir()
+                path.write_bytes(content)
+                paths.append(path)
+            results = run.check_export(
+                paths if len(paths) > 1 else paths[0], filters, date.today(), on_progress=checked)
         ranked = rank(results, date.today(), defaults["older_group_age"])
         claude = None
         if options["risk_notes"] or options["advert_check"] != "off":
@@ -163,24 +179,46 @@ class App:
         if options["risk_notes"]:
             self.job["message"] = f"Claude is writing notes on {len(shortlist.cars)} cars"
             notes = _guarded(claude, {}, write_notes, shortlist.cars, claude)
-        self._keep(Latest(shortlist, results, name, blocked, settings, notes,
-                          claude.problem if claude else None))
+        names = tuple(name for name, _ in files)
+        return self._keep(Latest(shortlist, results, " + ".join(names), blocked, settings, notes,
+                                 claude.problem if claude else None), names=names)
 
-    def _keep(self, latest: Latest) -> None:
+    def _keep(self, latest: Latest, key: str | None = None, names: tuple[str, ...] = (),
+              only: str | None = None) -> str:
+        """Save a new upload (no key) or changes to one. Picks take the newer details.
+
+        With only, just that car's details are taken, so an old upload cannot overwrite
+        what a newer one said about the other cars.
+        """
         with self._lock:
-            self.latest = latest
-            save_latest(self._latest_path, latest)
+            if key:
+                self.history.update(key, latest)
+            else:
+                key = self.history.add(names, latest)
         cars, others = latest.cards(self.rules, date.today())
-        self.picks.refresh(cars + [car for group in others for car in group["cars"]])
+        every = cars + [car for group in others for car in group["cars"]]
+        self.picks.refresh([car for car in every if only in (None, car["reg"])])
+        return key
+
+    def _open(self, session: str | None) -> tuple[str, Latest]:
+        """An upload by id, or the newest when none is named."""
+        key = session or next((item["id"] for item in self.history.list(date.today())), None)
+        latest = self.history.get(key) if key else None
+        if latest is None:
+            raise Refused("That upload is no longer kept." if session else "Upload a file first.",
+                          HTTPStatus.NOT_FOUND)
+        return key, latest
 
     # --- actions ---
 
-    def pick(self, reg: str) -> None:
-        cars, others = self.latest.cards(self.rules, date.today()) if self.latest else ([], [])
+    def pick(self, reg: str, session: str | None = None) -> None:
+        cars, others = self._open(session)[1].cards(self.rules, date.today())
         every = cars + [car for group in others for car in group["cars"]]
         found = next((car for car in every if car["reg"] == reg and car["max_bid"]), None)
         if found is None:
             raise Refused("That car has no max bid, so it cannot be picked.")
+        if found["passed"]:
+            raise Refused("The sale for that car has passed, so it cannot be picked.")
         self.picks.add(found)
 
     def set_time(self, reg: str, sale_time: str) -> None:
@@ -188,21 +226,23 @@ class App:
             raise Refused("Type the time as hours and minutes.")
         self.picks.set_time(reg, sale_time)
 
-    def type_price(self, reg: str, price: object) -> None:
-        if self.latest is None or not isinstance(price, int) or not 0 < price <= 1_000_000:
+    def type_price(self, reg: str, price: object, session: str | None = None) -> None:
+        if not isinstance(price, int) or not 0 < price <= 1_000_000:
             raise Refused("Type the price in whole pounds.")
-        shortlist = self.latest.shortlist
+        key, latest = self._open(session)
+        shortlist = latest.shortlist
         try:
             updated = apply_typed_price(shortlist, reg, price, self.settings(), self.rules)
         except StopIteration:
             raise Refused("That car cannot be given a price.") from None
         if updated is shortlist:
             raise Refused("No max bid is possible: this car has no VAT type.")
-        self._keep(replace(self.latest, shortlist=updated, notes=self._with_note(updated, reg)))
+        self._keep(replace(latest, shortlist=updated, notes=self._with_note(latest, updated, reg)),
+                   key, only=reg)
 
-    def _with_note(self, shortlist, reg: str) -> dict:
+    def _with_note(self, latest: Latest, shortlist, reg: str) -> dict:
         """The notes, with one for a car that a typed price has just put on the list."""
-        notes = self.latest.notes or {}
+        notes = latest.notes or {}
         new = [line for line in shortlist.cars if line.result.car.reg == reg and reg not in notes]
         if not new or not store.load_options(self.settings_path)["risk_notes"]:
             return notes
@@ -269,13 +309,16 @@ class App:
         self.sessions.add(token)
         return token
 
-    def excel(self) -> bytes:
-        if self.latest is None:
-            raise Refused("There is nothing to download yet.", HTTPStatus.NOT_FOUND)
-        results = self.latest.results
+    def delete_session(self, session: str) -> None:
+        if not self.history.delete(session):
+            raise Refused("That upload is no longer kept.", HTTPStatus.NOT_FOUND)
+
+    def excel(self, session: str | None = None) -> bytes:
+        latest = self._open(session)[1]
+        results = latest.results
         return _workbook(lambda path: write_excel(
-            self.latest.shortlist, [r for r in results if r.status == "unverified"],
-            [r for r in results if r.status == "dropped"], path, notes=self.latest.notes))
+            latest.shortlist, [r for r in results if r.status == "unverified"],
+            [r for r in results if r.status == "dropped"], path, notes=latest.notes))
 
     def picks_excel(self) -> bytes:
         return _workbook(lambda path: write_picks(self.picks.all(), path))
@@ -289,6 +332,12 @@ def _guarded(claude, missing, work, *args):
         traceback.print_exc()
         claude.problem = claude.problem or CLAUDE_FAILED
         return missing
+
+
+def _disk_name(name: str) -> str:
+    """A name safe to write in a temporary folder, wherever the browser got it from."""
+    safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", Path(name).name).strip(" .") or "export.xlsx"
+    return "_" + safe if re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", safe) else safe
 
 
 def _makes(text: str) -> tuple[str, ...]:
@@ -418,10 +467,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/oauth":
             return self._oauth(parse_qs(url.query))
         self._require_access()
+        session = parse_qs(url.query).get("session", [None])[0]
         if url.path == "/api/state":
-            return self._json(app.state(self._local()))
+            return self._json(app.state(self._local(), session))
         if url.path == "/api/excel":
-            return self._file(app.excel(), f"shortlist-{date.today():%Y-%m-%d}.xlsx")
+            return self._file(app.excel(session), f"shortlist-{date.today():%Y-%m-%d}.xlsx")
         if url.path == "/api/picks.xlsx":
             return self._file(app.picks_excel(), f"my-picks-{date.today():%Y-%m-%d}.xlsx")
         raise Refused("Not found.", HTTPStatus.NOT_FOUND)
@@ -443,12 +493,12 @@ class Handler(BaseHTTPRequestHandler):
         if path in LOCAL_ONLY and not self._local():
             raise Refused("Do this on the BidSmart computer.", HTTPStatus.FORBIDDEN)
         if path == "/api/upload":
-            name = Path(parse_qs(url.query).get("name", ["export.xlsx"])[0]).name
-            app.start_run(name, body)
+            app.start_run(_uploaded(parse_qs(url.query), body))
             return self._json({"started": True}, HTTPStatus.ACCEPTED)
         data = _object(body)
+        session = None if data.get("session") is None else str(data["session"])
         if path == "/api/pick":
-            app.pick(str(data.get("reg")))
+            app.pick(str(data.get("reg")), session)
         elif path == "/api/unpick":
             app.picks.remove(str(data.get("reg")))
         elif path == "/api/clear":
@@ -458,7 +508,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/time":
             app.set_time(str(data.get("reg")), str(data.get("time") or ""))
         elif path == "/api/price":
-            app.type_price(str(data.get("reg")), data.get("price"))
+            app.type_price(str(data.get("reg")), data.get("price"), session)
+        elif path == "/api/session/delete":
+            app.delete_session(str(data.get("session")))
         elif path == "/api/settings":
             app.save_form(data)
         elif path == "/api/google/connect":
@@ -520,6 +572,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", f'attachment; filename="{attachment}"')
         self.end_headers()
         self.wfile.write(data)
+
+
+def _uploaded(query: dict, body: bytes) -> list[tuple[str, bytes]]:
+    """The files in one upload body: name=..&size=.. pairs, in order, joined end to end."""
+    names = [Path(name).name or "export.xlsx" for name in query.get("name", ["export.xlsx"])]
+    try:
+        sizes = [int(size) for size in query["size"]] if "size" in query else [len(body)]
+    except ValueError:
+        sizes = []
+    if (not 1 <= len(names) <= MAX_FILES or len(sizes) != len(names)
+            or min(sizes, default=-1) < 0 or sum(sizes) != len(body)):
+        raise Refused("The files were not sent properly. Try again, with no more than "
+                      f"{MAX_FILES} files.")
+    ends = [sum(sizes[:number + 1]) for number in range(len(sizes))]
+    return [(name, body[end - size:end]) for name, size, end in zip(names, sizes, ends)]
 
 
 def _object(body: bytes) -> dict:

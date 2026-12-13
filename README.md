@@ -7,9 +7,11 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 **Input:** a Manheim search-results `.xlsx` (up to 1,000 cars).
 **Output:** up to 100 cars, each with a maximum bid based on AutoTrader asking prices.
 
-![BidSmart's Today's cars screen, showing cars with a maximum bid and a Claude risk note](docs/images/todays-cars.png)
+![BidSmart's uploaded files screen: every Manheim file uploaded, newest first, with how many cars it shortlisted](docs/images/uploaded-files.png)
 
-*The Today's cars screen. The cars, registrations and prices are made up.*
+![One uploaded file opened: the cars it shortlisted, each with a maximum bid and a Claude risk note](docs/images/shortlist.png)
+
+*The uploaded files screen, and one file opened. The files, cars, registrations and prices are made up.*
 
 ## The problem
 
@@ -31,6 +33,7 @@ Take the downloaded sheet and cut the time spent reviewing each car, using workf
 ## What it does
 
 - Checks every car against the DVLA and the DVSA MOT history, and drops the red flags (write-offs, export markers, mileage that goes backwards).
+- Keeps every upload as its own session, so the screen is a history of the files uploaded, each with the cars it shortlisted. A file's sessions are kept for 90 days. You can choose up to four Manheim files at once: they are checked together as one upload, and a registration listed twice is used once.
 - Scores and ranks the rest, then prices the best ones from comparable AutoTrader adverts.
 - Works out a max bid you can check line by line. Cars selling under £5,000 come first.
 - **Claude (AI), optional:** writes what to inspect on each shortlisted car from its MOT history, and checks that the AutoTrader adverts behind a price are the same version of the car.

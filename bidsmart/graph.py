@@ -39,7 +39,7 @@ class CheckState(TypedDict):
 
 
 def run_pipeline(
-    path: Path,
+    path: Path | list[Path],
     filters: Filters,
     today: date,
     dvla: Callable[[str], DvlaResult],
@@ -50,13 +50,16 @@ def run_pipeline(
 ) -> list[Result]:
     """One result for every car in the export, in the export's order.
 
+    Given several files, they are read one after another as a single export.
+
     on_progress(checked, to check) is called on the caller's thread.
     """
     rules = load_rules()
 
     def load(state: State) -> dict:
         to_check, filtered = [], []
-        listed = load_export(path)[:limit]
+        paths = path if isinstance(path, list) else [path]
+        listed = [car for each in paths for car in load_export(each)][:limit]
         repeats = repeat_listings(listed, today)
         for position, car in enumerate(listed):
             reason = repeats.get(position) or exclusion_reason(car, filters, today)

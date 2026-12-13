@@ -83,14 +83,24 @@ def post(site, path, data=None, **kwargs):
     return site.post(path, json=data or {}, headers=HEADERS, **kwargs)
 
 
-def state(site):
-    return site.get("/api/state").json()
+def state(site, session=None):
+    """The page's data, with the newest upload open unless another is asked for."""
+    now = site.get("/api/state").json()
+    session = session or (now["files"][0]["id"] if now.get("files") else None)
+    return site.get(f"/api/state?session={session}").json() if session else now
 
 
-def upload(site, content=b"x"):
-    reply = site.post("/api/upload?name=export.xlsx", content=content, headers=HEADERS)
+def upload(site, content=b"x", name="export.xlsx"):
+    return upload_files(site, {name: content})
+
+
+def upload_files(site, files, sizes=None):
+    body = b"".join(files.values())
+    sizes = [len(content) for content in files.values()] if sizes is None else sizes
+    query = "&".join(f"name={name}&size={size}" for (name, _), size in zip(files.items(), sizes))
+    reply = site.post(f"/api/upload?{query}", content=body, headers=HEADERS)
     for _ in range(200):
-        if not state(site)["job"]["running"]:
+        if not site.get("/api/state").json()["job"]["running"]:
             break
         time.sleep(0.02)
     return reply
@@ -169,9 +179,11 @@ def test_results_and_picks_are_still_there_after_a_restart(site, tmp_path):
     upload(site)
     post(site, "/api/pick", {"reg": "GOOD"})
 
-    again = App(tmp_path, Calendar(connected=False)).state(local=True)
+    again = App(tmp_path, Calendar(connected=False))
+    key = again.state(local=True)["files"][0]["id"]
 
-    assert regs(again["cars"]) == ["GOOD"] and len(again["picks"]) == 1
+    assert regs(again.state(local=True, session=key)["cars"]) == ["GOOD"]
+    assert len(again.state(local=True)["picks"]) == 1
 
 
 def test_excel_downloads(site):
@@ -355,3 +367,163 @@ def test_a_newer_file_that_drops_a_pick_warns_on_the_page_and_in_excel(site, mon
     row = dict(zip(*[[cell.value for cell in cells] for cells in sheet.iter_rows()]))
     assert (row["Max bid"], row["Warning"]) == (None, "Do not bid: Write-off marker")
     assert state(site)["picks_problem"] is None
+
+
+# --- the uploaded files screen ---
+
+def test_the_page_starts_with_the_list_of_files_and_no_cars(site):
+    upload(site)
+
+    now = site.get("/api/state").json()
+
+    assert now["cars"] == [] and now["file"] is None and now["session"] is None
+    (item,) = now["files"]
+    assert (item["files"], item["read"], item["shortlisted"], item["state"]) == (
+        ["export.xlsx"], 4, 1, "ahead")
+
+
+def test_every_upload_is_its_own_session_and_opens_on_its_own(site, monkeypatch):
+    upload(site, name="first.xlsx")
+    only_blank = [Result(make_car(reg="OTHER", event_date=SALE), "scored", 90)]
+    monkeypatch.setattr(run, "check_export", lambda *args, **kwargs: only_blank)
+    upload(site, name="second.xlsx")
+
+    files = site.get("/api/state").json()["files"]
+
+    assert [item["files"] for item in files] == [["second.xlsx"], ["first.xlsx"]]
+    assert regs(state(site, files[1]["id"])["cars"]) == ["GOOD"]
+    assert regs(state(site, files[0]["id"])["cars"]) == []
+    assert state(site, files[1]["id"])["file"] == "first.xlsx"
+
+
+def test_the_finished_job_names_the_new_session(site):
+    upload(site)
+
+    job = site.get("/api/state").json()["job"]
+
+    assert job["session"] == site.get("/api/state").json()["files"][0]["id"]
+
+
+def test_an_upload_that_fails_adds_no_session(site, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise NotAManheimExport("This is not a Manheim export")
+
+    monkeypatch.setattr(run, "check_export", refuse)
+
+    upload(site)
+
+    now = site.get("/api/state").json()
+    assert now["files"] == [] and now["job"]["session"] is None
+
+
+def test_a_session_that_is_not_there_is_not_found(site):
+    upload(site)
+
+    for key in ("20200101-000000", "../x", "nonsense"):
+        assert site.get(f"/api/state?session={key}").status_code == 404, key
+    assert post(site, "/api/pick", {"reg": "GOOD", "session": "20200101-000000"}).status_code == 404
+
+
+def test_picks_and_prices_go_to_the_session_that_is_open(site, monkeypatch):
+    upload(site, name="first.xlsx")
+    first = site.get("/api/state").json()["files"][0]["id"]
+    upload(site, name="second.xlsx")
+    second = site.get("/api/state").json()["files"][0]["id"]
+
+    assert post(site, "/api/price", {"reg": "NOPRICE", "price": 4000, "session": first}).status_code == 200
+
+    assert "NOPRICE" in regs(state(site, first)["cars"])
+    assert "NOPRICE" not in regs(state(site, second)["cars"])
+    assert post(site, "/api/pick", {"reg": "GOOD", "session": second}).status_code == 200
+    assert regs(card["card"] for card in state(site)["picks"]) == ["GOOD"]
+
+
+def test_a_sale_that_has_passed_is_shown_but_cannot_be_picked(site, monkeypatch):
+    upload(site)
+    key = site.get("/api/state").json()["files"][0]["id"]
+    later = date.today() + timedelta(days=10)
+    monkeypatch.setattr(web, "date", type("D", (date,), {"today": staticmethod(lambda: later)}))
+
+    now = state(site, key)
+
+    assert [(car["reg"], car["passed"]) for car in now["cars"]] == [("GOOD", True)]
+    reply = post(site, "/api/pick", {"reg": "GOOD", "session": key})
+    assert reply.status_code == 400 and "passed" in reply.json()["error"]
+    assert now["files"][0]["state"] == "past"
+
+
+def test_only_the_computer_can_delete_a_session(site):
+    upload(site)
+    key = site.get("/api/state").json()["files"][0]["id"]
+    phone(site, passcode="482913")
+    site.app.is_local = lambda address: False
+
+    assert post(site, "/api/session/delete", {"session": key}).status_code in (401, 403)
+    assert len(site.app.history.list(date.today())) == 1
+
+
+def test_a_session_can_be_deleted(site):
+    upload(site)
+    key = site.get("/api/state").json()["files"][0]["id"]
+
+    assert post(site, "/api/session/delete", {"session": key}).status_code == 200
+
+    assert site.get("/api/state").json()["files"] == []
+    assert post(site, "/api/session/delete", {"session": key}).status_code == 404
+
+
+def test_excel_downloads_the_session_asked_for(site, monkeypatch):
+    upload(site)
+    key = site.get("/api/state").json()["files"][0]["id"]
+
+    book = openpyxl.load_workbook(io.BytesIO(site.get(f"/api/excel?session={key}").content))
+
+    assert "Shortlist" in book.sheetnames
+    assert site.get("/api/excel?session=20200101-000000").status_code == 404
+
+
+def test_the_history_is_still_there_after_a_restart_and_the_old_single_run_is_kept(site, tmp_path):
+    upload(site)
+    latest = tmp_path / "output" / "sessions"
+    old = site.app.history.get(site.get("/api/state").json()["files"][0]["id"])
+    from bidsmart.latest import save_latest
+    save_latest(tmp_path / "output" / "latest.pkl", old)
+
+    again = App(tmp_path, Calendar(connected=False))
+
+    assert len(again.state(local=True)["files"]) == 2 and latest.exists()
+    assert len(App(tmp_path, Calendar(connected=False)).state(local=True)["files"]) == 2
+
+
+def test_two_files_make_one_session_named_after_both(site, monkeypatch):
+    seen = []
+    monkeypatch.setattr(run, "check_export", lambda path, *a, **k: seen.append(path) or [
+        Result(make_car(reg="GOOD", event_date=SALE), "scored", 100)])
+
+    reply = upload_files(site, {"one.xlsx": b"1", "two.xlsx": b"22"})
+
+    assert reply.status_code == 202
+    (item,) = site.get("/api/state").json()["files"]
+    assert item["files"] == ["one.xlsx", "two.xlsx"]
+    assert [p.read_bytes() if p.exists() else None for p in seen[0]] == [None, None]  # temporary
+    assert [p.name for p in seen[0]] == ["one.xlsx", "two.xlsx"]
+    assert state(site)["file"] == "one.xlsx + two.xlsx"
+
+
+def test_a_file_name_cannot_reach_outside_the_temporary_folder(site, monkeypatch):
+    seen = []
+    monkeypatch.setattr(run, "check_export", lambda path, *a, **k: seen.append(path) or [])
+
+    upload_files(site, {"..%5C..%5Cevil.xlsx": b"1", "CON.xlsx": b"2"})
+
+    assert [p.name for p in seen[0]] == ["evil.xlsx", "_CON.xlsx"]
+
+
+@pytest.mark.parametrize("sizes, many", [([1], False), ([1, 5], False), ([9, 9], False), (None, True)])
+def test_a_badly_described_upload_is_refused(site, sizes, many):
+    files = {f"{n}.xlsx": b"ab" for n in range(5 if many else 2)}
+
+    reply = upload_files(site, files, sizes)
+
+    assert reply.status_code == 400
+    assert site.get("/api/state").json()["files"] == []

@@ -1,7 +1,8 @@
 "use strict";
 
 const app = document.getElementById("app");
-const ui = { view: "cars", search: "", sort: "best", filters: new Set(), open: new Set(), error: "", saved: false, confirmClear: false };
+const MAX_FILES = 4;
+const ui = { view: "files", session: null, search: "", sort: "best", filters: new Set(), open: new Set(), error: "", saved: false, confirmClear: false, confirmDelete: false };
 let data = null;
 let timer = null;
 
@@ -56,9 +57,15 @@ async function load() {
   clearTimeout(timer);
   const wasRunning = data?.job.running;
   try {
-    const fresh = await call("/api/state");
+    const fresh = await call(ui.session ? `/api/state?session=${encodeURIComponent(ui.session)}` : "/api/state");
     const first = data === null;
     data = fresh;
+    // A file that has just been checked opens on its own.
+    if (wasRunning && !fresh.job.running && fresh.job.session && !fresh.job.error) {
+      Object.assign(ui, { view: "files", session: fresh.job.session, search: "" });
+      ui.filters.clear();
+      return load();
+    }
     // Redrawing would wipe a half-typed form, so only the notices move on.
     const typing = ui.view === "settings" || app.contains(document.activeElement) && document.activeElement.matches("input");
     if (first || (!data.job.running && (!typing || wasRunning))) draw();
@@ -66,6 +73,11 @@ async function load() {
     if (data.job.running) timer = setTimeout(load, 1000);
   } catch (error) {
     if (error.status === 401) return login();
+    if (error.status === 404 && ui.session) {  // the upload was deleted or is no longer kept
+      ui.session = null;
+      ui.error = error.message;
+      return load();
+    }
     data = null;
     app.innerHTML = `<div class="notice bad" role="alert">${esc(error.message)}</div>`;
   }
@@ -137,6 +149,7 @@ function removedAdverts(c) {
 }
 
 function card(c, { why = false, priceable = true } = {}) {
+  priceable = priceable && !c.passed;
   const miles = c.miles === null ? "Miles unknown" : `${c.miles.toLocaleString("en-GB")} miles`;
   const facts = [c.year, miles, c.gearbox, c.keepers === null ? null : `${c.keepers} keeper${c.keepers === 1 ? "" : "s"}`];
   const sale = c.sale ? `Sale ${shortDay(c.sale)} (${away(c.sale).toLowerCase()})` : "Sale date not announced";
@@ -145,12 +158,12 @@ function card(c, { why = false, priceable = true } = {}) {
   const sum = c.sum.length ? `<dl>${c.sum.map(([label, amount]) =>
     `<dt>${esc(label)}</dt><dd>${amount < 0 ? "−" : ""}${gbp(Math.abs(amount))}</dd>`).join("")}
     <dt class="total">Bid up to</dt><dd class="total">${gbp(c.max_bid)}</dd></dl>` : "";
-  return `<article class="car ${pickedRegs().has(c.reg) ? "picked" : ""}">
+  return `<article class="car ${pickedRegs().has(c.reg) ? "picked" : ""} ${c.passed ? "passed" : ""}">
     <div class="top"><div><span class="plate">${esc(c.reg)}</span><h2>${esc(c.name)}</h2></div>
       ${c.max_bid ? `<div class="bid">Bid up to<b>${gbp(c.max_bid)}</b>sells ${gbp(c.sell)}</div>` : ""}</div>
     <div class="meta">${esc(facts.filter(Boolean).join(" · "))}<br>${esc([sale, place].filter(Boolean).join(" · "))}</div>
     ${why && c.note ? `<p class="why">${esc(c.note)}</p>` : ""}
-    ${c.chips.map(([text, tone]) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`).join("")}
+    ${c.passed ? '<span class="chip bad">Sale passed</span>' : ""}${c.chips.map(([text, tone]) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`).join("")}
     ${riskNote(c.risk)}
     <details data-key="${esc(key)}" ${ui.open.has(key) ? "open" : ""}><summary data-focus="${esc(key)}">MOT history and bid sum</summary>
       ${c.derivative ? `<p>${esc(c.derivative)}${c.colour ? `, ${esc(c.colour)}` : ""}</p>` : ""}
@@ -159,7 +172,7 @@ function card(c, { why = false, priceable = true } = {}) {
       <p><strong>Advisories:</strong> ${esc(c.advisories || "None")}</p>
       <p><strong>VAT:</strong> ${esc(c.vat || "Not given")} · <strong>Score:</strong> ${esc(c.score ?? "None")}</p>
       ${sum}${removedAdverts(c)}${priceable ? priceForm(c) : ""}</details>
-    ${c.max_bid ? pickButton(c) : ""}</article>`;
+    ${c.max_bid && (!c.passed || pickedRegs().has(c.reg)) ? pickButton(c) : ""}</article>`;
 }
 
 function matches(c) {
@@ -191,23 +204,53 @@ function results() {
   return html;
 }
 
-function carsView() {
-  if (!data.file) {
-    return `<h1>Today's cars</h1><p class="sub">${data.local
-      ? "Upload today's Manheim search results (.xlsx) to see which cars are worth bidding on."
-      : "Nothing to show yet. Upload the Manheim file on the office computer."}</p>`;
+const uploadedAt = (iso) => `${shortDay(iso.slice(0, 10))}, ${iso.slice(11, 16)}`;
+const priceAge = (iso) => {
+  const n = -daysAway(iso.slice(0, 10));
+  return n <= 0 ? "prices from today" : n === 1 ? "prices 1 day old" : `prices ${n} days old`;
+};
+const SALES = { ahead: ["Sales ahead", "good"], some: ["Some sales passed", "warn"], past: ["All sales passed", "bad"], undated: ["No sale dates", ""] };
+const saleRange = (f) => !f.first_sale ? "No sale dates"
+  : f.first_sale === f.last_sale ? shortDay(f.first_sale) : `${shortDay(f.first_sale)} – ${shortDay(f.last_sale)}`;
+const fileName = (f) => f.files.join(" + ");
+
+function filesView() {
+  if (!data.files.length) {
+    return `<h1>Uploaded files</h1><p class="sub">${data.local
+      ? `Upload the Manheim search results (.xlsx) to see which cars are worth bidding on. You can choose up to ${MAX_FILES} files at once: they are checked together as one upload.`
+      : "Nothing uploaded yet. Upload the Manheim file on the office computer."}</p>`;
   }
-  return `<h1>Today's cars</h1>
-    <p class="sub">From ${esc(data.file)}. ${data.cars.length} worth bidding on.</p>
+  const days = [...new Set(data.files.map((f) => f.uploaded.slice(0, 10)))];
+  return `<h1>Uploaded files</h1>
+    <p class="sub">Every Manheim file you have uploaded, newest first. Open one to see the cars it shortlisted. Uploads are kept for 90 days.</p>
+    ${days.map((d) => `<h3>${esc(longDay(d))}</h3>${data.files.filter((f) => f.uploaded.startsWith(d)).map((f) => {
+      const [text, tone] = SALES[f.state];
+      return `<div class="file ${f.state === "past" ? "passed" : ""}"><div><h2>${esc(fileName(f))}</h2>
+        <p class="sub">Uploaded ${esc(uploadedAt(f.uploaded))} · ${f.read} cars read · <b>${f.shortlisted} shortlisted</b></p>
+        <p class="sub">${esc(saleRange(f))} · ${esc(priceAge(f.uploaded))}</p>
+        <span class="chip ${tone}">${text}</span></div>
+        <button type="button" class="main" data-open="${esc(f.id)}" data-focus="open-${esc(f.id)}" aria-label="Open ${esc(fileName(f))}">Open</button></div>`;
+    }).join("")}`).join("")}`;
+}
+
+function sessionView() {
+  const f = data.session;
+  const about = f
+    ? `Uploaded ${uploadedAt(f.uploaded)} · ${f.read} cars read · ${data.cars.length} worth bidding on · ${priceAge(f.uploaded)}`
+    : `${data.cars.length} worth bidding on.`;
+  return `<button type="button" class="back" data-view="files" data-focus="back">← All files</button>
+    <h1>${esc(data.file)}</h1>
+    <p class="sub">${esc(about)}</p>
     <div class="tools">
       <input type="search" id="search" placeholder="Search reg or model" aria-label="Search reg or model" value="${esc(ui.search)}">
       <select id="sort" aria-label="Sort by" data-focus="sort">${Object.entries(SORTS).map(([key, [label]]) =>
         `<option value="${key}" ${key === ui.sort ? "selected" : ""}>${label}</option>`).join("")}</select>
       ${Object.entries(FILTERS).map(([key, [label]]) =>
         `<button type="button" class="${ui.filters.has(key) ? "on" : ""}" aria-pressed="${ui.filters.has(key)}" data-filter="${key}" data-focus="filter-${key}">${label}</button>`).join("")}
-      <a class="button" href="/api/excel" download>Download Excel</a>
+      <a class="button" href="/api/excel?session=${encodeURIComponent(ui.session)}" download>Download Excel</a>
     </div>
-    <div id="results">${results()}</div>`;
+    <div id="results">${results()}</div>
+    ${data.local ? `<div class="actions"><button type="button" data-delete data-focus="delete">${ui.confirmDelete ? "Yes, delete this upload" : "Delete this upload"}</button></div>` : ""}`;
 }
 
 function calendarLine() {
@@ -236,7 +279,7 @@ function pickRow(pick) {
 
 function picksView() {
   if (!data.picks.length) {
-    return `<h1>My Picks</h1><p class="sub">Nothing picked yet. Go to Today's cars and add the ones you want to bid on.</p>`;
+    return `<h1>My Picks</h1><p class="sub">Nothing picked yet. Open an uploaded file and add the ones you want to bid on.</p>`;
   }
   const days = [...new Set(data.picks.map((p) => p.card.sale))];
   return `<h1>My Picks</h1><p class="sub">Grouped by sale day, soonest first.</p>
@@ -297,6 +340,8 @@ function settingsView() {
   </form>`;
 }
 
+const inSession = () => ui.view === "files" && Boolean(ui.session);
+
 /** The parts around the screen: tabs, notices and the bar of picks. */
 function chrome() {
   if (!data) return;
@@ -314,31 +359,45 @@ function chrome() {
   if (data.job.running) notices.push(["busy", `${data.job.message}. A second window opens for AutoTrader: leave it alone until this finishes.`]);
   if (ui.error) notices.push(["bad", ui.error]);
   if (data.job.error) notices.push(["bad", data.job.error]);
-  if (data.blocked && ui.view === "cars") notices.push(["", "AutoTrader stopped the searches. Cars it did not price are under “Left off the list”; you can type their prices in."]);
+  if (data.blocked && inSession()) notices.push(["", "AutoTrader stopped the searches. Cars it did not price are under “Left off the list”; you can type their prices in."]);
   if (data.picks_problem) notices.push(["bad", data.picks_problem]);
-  if (data.claude_problem && ui.view === "cars") notices.push(["", data.claude_problem]);
+  if (data.claude_problem && inSession()) notices.push(["", data.claude_problem]);
   document.getElementById("notices").innerHTML = notices.map(([tone, text]) =>
     `<div class="notice ${tone}" ${tone === "bad" ? 'role="alert"' : ""}>${esc(text)}</div>`).join("");
   const bar = document.getElementById("bar");
-  bar.hidden = !data.picks.length || ui.view !== "cars";
+  bar.hidden = !data.picks.length || !inSession();
   bar.innerHTML = `<span>${toBid().length} to bid on · ${gbp(total())}</span><button type="button" data-view="picks">View My Picks</button>`;
 }
 
 function draw() {
   const focused = document.activeElement?.dataset?.focus;
-  if (ui.view === "settings" && !data.local) ui.view = "cars";
-  app.innerHTML = { cars: carsView, picks: picksView, settings: settingsView }[ui.view]();
+  if (ui.view === "settings" && !data.local) ui.view = "files";
+  app.innerHTML = { files: () => ui.session ? sessionView() : filesView(), picks: picksView, settings: settingsView }[ui.view]();
   chrome();
   if (focused) app.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
 document.addEventListener("click", async (event) => {
-  const target = event.target.closest("[data-view],[data-filter],[data-pick],[data-remove],[data-clear],[data-sync],[data-google]");
+  const target = event.target.closest("[data-view],[data-open],[data-delete],[data-filter],[data-pick],[data-remove],[data-clear],[data-sync],[data-google]");
   if (!target || !data) return;
   const set = target.dataset;
   if (!("clear" in set)) ui.confirmClear = false;
-  if (set.view) {
+  if (!("delete" in set)) ui.confirmDelete = false;
+  if (set.open) {
+    Object.assign(ui, { view: "files", session: set.open, search: "", error: "" });
+    ui.filters.clear();
+    await load();
+    scrollTo(0, 0);
+  } else if ("delete" in set) {
+    // Asked twice, in the page: no pop-up.
+    if (!ui.confirmDelete) { ui.confirmDelete = true; draw(); return; }
+    const session = ui.session;
+    Object.assign(ui, { session: null, confirmDelete: false });
+    await act("/api/session/delete", { session });
+    scrollTo(0, 0);
+  } else if (set.view) {
     ui.view = set.view;
+    if (set.view === "files") ui.session = null;
     ui.error = "";
     ui.saved = false;
     draw();
@@ -347,7 +406,7 @@ document.addEventListener("click", async (event) => {
     ui.filters.has(set.filter) ? ui.filters.delete(set.filter) : ui.filters.add(set.filter);
     draw();
   } else if (set.pick) {
-    act(pickedRegs().has(set.pick) ? "/api/unpick" : "/api/pick", { reg: set.pick });
+    act(pickedRegs().has(set.pick) ? "/api/unpick" : "/api/pick", { reg: set.pick, session: ui.session });
   } else if (set.remove) {
     act("/api/unpick", { reg: set.remove });
   } else if ("clear" in set) {
@@ -376,11 +435,17 @@ document.addEventListener("change", async (event) => {
   if (target.id === "sort") {
     ui.sort = target.value;
     document.getElementById("results").innerHTML = results();
-  } else if (target.id === "file" && target.files[0]) {
-    const file = target.files[0];
-    ui.view = "cars";
-    await act(`/api/upload?name=${encodeURIComponent(file.name)}`, file);
+  } else if (target.id === "file" && target.files.length) {
+    const files = [...target.files];
     target.value = "";
+    if (files.length > MAX_FILES) {
+      ui.error = `Choose no more than ${MAX_FILES} files at once.`;
+      chrome();
+      return;
+    }
+    Object.assign(ui, { view: "files", session: null });
+    const query = files.map((file) => `name=${encodeURIComponent(file.name)}&size=${file.size}`).join("&");
+    await act(`/api/upload?${query}`, new Blob(files));
   }
 });
 
@@ -414,7 +479,7 @@ document.addEventListener("submit", async (event) => {
       login(error.message);
     }
   } else if (form.dataset.price) {
-    act("/api/price", { reg: form.dataset.price, price: Number(values.price) });
+    act("/api/price", { reg: form.dataset.price, price: Number(values.price), session: ui.session });
   } else if (form.id === "settings") {
     const numbers = ["min_age", "max_age", "max_miles", "max_bid_limit", "min_bid", "transport", "preparation", "discount"];
     for (const name of numbers) values[name] = values[name] === "" ? null : Number(values[name]);

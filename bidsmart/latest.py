@@ -24,15 +24,16 @@ class Latest:
     def cards(self, rules: dict, today: date) -> tuple[list[dict], list[dict]]:
         """The cards to bid on, and the other cars in titled groups.
 
-        Cars whose sale has passed since the run are no longer offered.
+        A car whose sale has passed since the run is still shown, marked "passed".
         """
         notes = self.notes or {}
 
         def show(line: Line) -> dict:
-            return card(line, rules, notes.get(line.result.car.reg), self.settings)
+            sale = line.result.car.event_date
+            return {**card(line, rules, notes.get(line.result.car.reg), self.settings),
+                    "passed": bool(sale and sale < today)}
 
-        ahead = [line for line in self.shortlist.cars
-                 if not (line.result.car.event_date and line.result.car.event_date < today)]
+        ahead = self.shortlist.cars
         groups = [
             ("No grade, not on the list", self.shortlist.not_graded),
             ("Left off the list", self.shortlist.left_out),

@@ -12,9 +12,9 @@
 
 1. In Manheim, search and download the results as Excel.
 2. Double-click **BidSmart** on the Desktop. A black window opens, then the page opens in your browser. Keep the black window open.
-3. Press **Upload Manheim file** and choose the Excel file.
+3. Press **Upload Manheim files** and choose the Excel file. If Manheim gave you more than one (its downloads stop at 500 cars), choose up to four together: they are checked as one.
 4. A second browser window opens for AutoTrader. Leave it alone until the cars appear. This takes several minutes.
-5. Press **Add to My Picks** on the cars you want to bid on.
+5. When the cars appear, press **Add to My Picks** on the ones you want to bid on. Every file you upload is kept on the **Uploaded files** screen for 90 days: press **Open** to see its cars again, even weeks later. A car whose sale has passed is greyed out and cannot be picked.
 6. In **My Picks**, type the sale time if you know it.
 
 If a later file drops a car you picked, My Picks and the calendar say **Do not bid** and why. **Not rechecked** means the later file could not price it, so the old bid is shown.

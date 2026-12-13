@@ -30,7 +30,7 @@ def missing_keys() -> list[str]:
 
 
 def check_export(
-    path: Path,
+    path: Path | list[Path],
     filters: Filters,
     today: date,
     limit: int | None = None,

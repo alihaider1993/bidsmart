@@ -172,3 +172,18 @@ def test_when_every_listing_has_passed_the_latest_is_the_one_reported(tmp_path):
 
     reasons = {r.car.lot_no: r.reasons[0] for r in results}
     assert "listed again" in reasons["EARLY"] and "Sale" in reasons["LATE"]
+
+
+# --- several files in one run ---
+
+def test_two_files_are_read_as_one_run_in_file_order(tmp_path):
+    (tmp_path / "one").mkdir()
+    (tmp_path / "two").mkdir()
+    first = export(tmp_path / "one", *cars(2))
+    second = export(tmp_path / "two", {"Reg No.": "ZZ99ZZZ"}, {"Reg No.": "AA00AAA", "Lot No": "again"})
+
+    results = run([first, second])
+
+    assert [r.car.reg for r in results] == ["AA00AAA", "AA01AAA", "ZZ99ZZZ", "AA00AAA"]
+    assert [r.status for r in results] == ["scored", "scored", "scored", "filtered"]
+    assert "listed again" in results[3].reasons[0]

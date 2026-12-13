@@ -39,6 +39,7 @@ h3 .when { font: 400 14px "Segoe UI", system-ui, sans-serif; margin-left: 10px; 
 .tools input[type=search] { flex: 1 1 220px; max-width: 320px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px; align-items: start; }
 .car { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.car.passed { opacity: .65; }
 .car.picked { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink) inset; }
 .top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .top > div:first-child { min-width: 0; }
@@ -71,6 +72,12 @@ dl .total { border-top: 2px solid var(--ink); font-weight: 700; padding-top: 4px
 .group { margin: 22px 0 0; }
 .why { color: var(--bad); font-size: 14px; margin: 0 0 8px; }
 
+.file { display: flex; justify-content: space-between; align-items: center; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+.file > div { min-width: 0; }
+.file h2 { margin: 0 0 2px; overflow-wrap: anywhere; }
+.file .sub { margin: 0 0 2px; font-size: 14px; }
+.file.passed { opacity: .7; }
+.back { margin-bottom: 14px; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 14px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
 .row .bid b { font-size: 22px; }
 .row .sub { margin: 0; font-size: 14px; }
