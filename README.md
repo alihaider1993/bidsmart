@@ -15,9 +15,15 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 
 Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
 
+## How the dealer finds cars today
+
+Both British Car Auctions (BCA) and Manheim let a buyer filter the cars on offer by make and model, then download the results as an Excel sheet. The dealer uses that to search for **hot-selling cars with the most potential for profit**: cars that resell quickly and leave room between the price paid and the price they sell for.
+
+BidSmart starts from that Excel sheet. Today it reads Manheim's; BCA's format is not supported yet.
+
 ## What the client asked for
 
-Cut the time spent reviewing each car, using workflows and AI to shortlist the cars worth bidding on and reselling at a profit. BidSmart does this in two layers:
+Take the downloaded sheet and cut the time spent reviewing each car, using workflows and AI to shortlist the cars worth bidding on and reselling at a profit. BidSmart does this in two layers:
 
 - **Workflow (fixed rules):** checks every car, scores and ranks them, prices the best from AutoTrader, and works out a maximum bid. These steps decide the shortlist and the bids, so every figure can be checked.
 - **AI (Claude Haiku):** reads each shortlisted car's MOT history and writes a short note on what to inspect, and checks that the AutoTrader adverts behind a price are the same version of the car.
@@ -144,3 +150,4 @@ Prices are read from AutoTrader's public search pages in a visible browser, slow
 - Manheim gives a sale date but no time, and some cars have no date.
 - The phone connection is not encrypted; use it on a trusted office network only.
 - BCA exports are not supported.
+- BidSmart does not measure how fast a model sells. The dealer chooses the makes and models in the auction search; BidSmart works out which cars in the sheet leave room for profit.
