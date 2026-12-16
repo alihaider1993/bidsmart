@@ -12,6 +12,14 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 
 **Contents:** [Screenshots](#screenshots) · [The problem](#the-problem) · [Using it](#using-it) · [Workflow](#workflow) · [Agentic process](#agentic-process) · [Rules](#the-rules) · [Install](#install-on-the-dealers-pc) · [Development](#set-up-for-development) · [Limits](#limits)
 
+## The problem
+
+Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
+
+British Car Auctions (BCA) and Manheim both let a buyer filter the cars on offer by make and model, then download the results as an Excel sheet. The dealer uses that to search for **hot-selling cars with the most potential for profit**: cars that resell quickly and leave room between the price paid and the price they sell for.
+
+BidSmart starts from that sheet and does in one run what was done car by car.
+
 ## Screenshots
 
 These are real cars from BCA and Manheim auction files, checked on 16 December 2026: 134 BCA cars and 20 upcoming Manheim cars. Prices and bids are that day's estimates. The Google Calendar connection shown is a stand-in.
@@ -58,13 +66,7 @@ The cars you will bid on, grouped by sale day, with a total and Google Calendar 
 
 <img src="docs/images/phone.png" width="300" alt="BidSmart on a phone, with a shortlist and a bar showing the total of the picks">
 
-## The problem
 
-Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
-
-British Car Auctions (BCA) and Manheim both let a buyer filter the cars on offer by make and model, then download the results as an Excel sheet. The dealer uses that to search for **hot-selling cars with the most potential for profit**: cars that resell quickly and leave room between the price paid and the price they sell for.
-
-BidSmart starts from that sheet and does in one run what was done car by car.
 
 ## Using it
 
