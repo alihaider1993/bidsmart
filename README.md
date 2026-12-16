@@ -31,6 +31,7 @@ For each car worth considering it:
 3. **Estimates the selling price.** It takes the 5 closest matches (engine and trim first, then year and mileage), uses their middle (median) asking price, and takes 5% off, because cars usually sell for less than asked.
 4. **Works backwards to a max bid.** Selling price, less the profit target, buyer fee, transport and preparation, with VAT allowed for.
 5. **Says what to look at.** Claude reads the MOT history and writes what to inspect before bidding.
+6. **Reminds you before the sale.** Cars you pick go into Google Calendar, which emails you a reminder before the bidding starts.
 
 | It shows | Meaning |
 |---|---|
@@ -95,7 +96,23 @@ The cars you will bid on, grouped by sale day, with a total and Google Calendar 
 2. Press **Upload auction files** and choose up to four files from the same auction. A mix of Manheim and BCA is refused.
 3. Wait while the cars are checked, priced and noted. A visible browser window opens for AutoTrader. A live run of 154 cars took about 17 minutes.
 4. Open the upload. Read the notes, open a car to see the bid sum, and add the ones you want to **My Picks**.
-5. Download the Excel sheet, or let Google Calendar remind you of each sale and the price to stop at.
+5. Download the Excel sheet, or let [Google Calendar email you a reminder](#email-reminders) of each sale and the price to stop at.
+
+## Email reminders
+
+Connect Google Calendar once in **Settings**. Every car in **My Picks** with a sale date then gets a calendar entry, and reminds you before the bidding starts:
+
+| Reminder | When |
+|---|---|
+| The day before | 6pm |
+| The sale day | 8am |
+
+Each reminder comes as a pop-up and, with **Email the reminders too** ticked (the default), as an email to the Google account you signed in with. The entry holds the registration, lot, sale site, the price to stop at, any warnings and what to check.
+
+- The emails are sent by Google Calendar. BidSmart has permission to manage calendar events only, and **cannot read or send your Gmail**.
+- The auction files give the sale day, not the time. Type the time in **My Picks** if you know it; otherwise the entry is placed at 8am.
+- A reminder time that falls after the entry starts is skipped.
+- Removing a pick deletes its entry. If a later file shows a picked car should be dropped, the entry says **Do not bid**.
 
 ## Workflow
 
