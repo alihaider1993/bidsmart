@@ -224,15 +224,22 @@ function filesView() {
   }
   const days = [...new Set(data.files.map((f) => f.uploaded.slice(0, 10)))];
   return `<h1>Uploaded files</h1>
-    <p class="sub">Every Manheim and BCA file you have uploaded, newest first. Open one to see the cars it shortlisted. Uploads are kept for 90 days.</p>
+    <p class="sub">Every Manheim and BCA file you have uploaded, newest first. Open one to see the cars it shortlisted. Uploads are kept for 90 days. Deleting one keeps its cars in My Picks.</p>
     ${days.map((d) => `<h3>${esc(longDay(d))}</h3>${data.files.filter((f) => f.uploaded.startsWith(d)).map((f) => {
       const [text, tone] = SALES[f.state];
       return `<div class="file ${f.state === "past" ? "passed" : ""}"><div><h2>${esc(fileName(f))}</h2>
         <p class="sub">Uploaded ${esc(uploadedAt(f.uploaded))} · ${f.read} cars read · <b>${f.shortlisted} shortlisted</b></p>
         <p class="sub">${esc(saleRange(f))} · ${esc(priceAge(f.uploaded))}</p>
         ${auctionChip(...f.auctions)}<span class="chip ${tone}">${text}</span></div>
-        <button type="button" class="main" data-open="${esc(f.id)}" data-focus="open-${esc(f.id)}" aria-label="Open ${esc(fileName(f))}">Open</button></div>`;
+        <div class="buttons"><button type="button" class="main" data-open="${esc(f.id)}" data-focus="open-${esc(f.id)}" aria-label="Open ${esc(fileName(f))}">Open</button>
+        ${data.local ? deleteButton(f) : ""}</div></div>`;
     }).join("")}`).join("")}`;
+}
+
+// Asked twice: ui.confirmDelete names the upload waiting for the second press.
+function deleteButton(f) {
+  const label = ui.confirmDelete === f.id ? "Yes, delete" : "Delete";
+  return `<button type="button" data-delete="${esc(f.id)}" data-focus="delete-${esc(f.id)}" aria-label="${label} ${esc(fileName(f))}">${label}</button>`;
 }
 
 function sessionView() {
@@ -252,7 +259,7 @@ function sessionView() {
       <a class="button" href="/api/excel?session=${encodeURIComponent(ui.session)}" download>Download Excel</a>
     </div>
     <div id="results">${results()}</div>
-    ${data.local ? `<div class="actions"><button type="button" data-delete data-focus="delete">${ui.confirmDelete ? "Yes, delete this upload" : "Delete this upload"}</button></div>` : ""}`;
+    ${data.local ? `<div class="actions"><button type="button" data-delete="${esc(ui.session)}" data-focus="delete">${ui.confirmDelete === ui.session ? "Yes, delete this upload" : "Delete this upload"}</button></div>` : ""}`;
 }
 
 function calendarLine() {
@@ -392,8 +399,8 @@ document.addEventListener("click", async (event) => {
     scrollTo(0, 0);
   } else if ("delete" in set) {
     // Asked twice, in the page: no pop-up.
-    if (!ui.confirmDelete) { ui.confirmDelete = true; draw(); return; }
-    const session = ui.session;
+    const session = set.delete;
+    if (ui.confirmDelete !== session) { ui.confirmDelete = session; draw(); return; }
     Object.assign(ui, { session: null, confirmDelete: false });
     await act("/api/session/delete", { session });
     scrollTo(0, 0);

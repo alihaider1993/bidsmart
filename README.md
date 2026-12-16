@@ -18,7 +18,7 @@ These are real cars from BCA and Manheim auction files, checked on 16 December 2
 
 ### Uploaded files
 
-Every upload is kept for 90 days, newest first, marked Manheim or BCA.
+Every upload is kept for 90 days, newest first, marked Manheim or BCA. An upload can be deleted from this list; its cars in My Picks stay.
 
 ![The uploaded files screen listing one BCA and one Manheim upload, each with how many cars it shortlisted](docs/images/uploaded-files.png)
 

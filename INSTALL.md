@@ -16,7 +16,7 @@
 
    BCA's notes matter: a car marked salvaged, seriously accident damaged, non-runner or will not start, engine seized, no catalytic converter or "only faults" is dropped. Its other notes show on the car. BCA does not say how many keepers a car has or whether the odometer is warranted, so check those yourself.
 4. A second browser window opens for AutoTrader. Leave it alone until the cars appear. This takes several minutes.
-5. When the cars appear, press **Add to My Picks** on the ones you want to bid on. Every file you upload is kept on the **Uploaded files** screen for 90 days: press **Open** to see its cars again, even weeks later. A car whose sale has passed is greyed out and cannot be picked.
+5. When the cars appear, press **Add to My Picks** on the ones you want to bid on. Every file you upload is kept on the **Uploaded files** screen for 90 days: press **Open** to see its cars again, even weeks later, or **Delete** (twice) to remove it. Cars already in My Picks stay. A car whose sale has passed is greyed out and cannot be picked.
 6. In **My Picks**, type the sale time if you know it.
 
 If a later file drops a car you picked, My Picks and the calendar say **Do not bid** and why. **Not rechecked** means the later file could not price it, so the old bid is shown.

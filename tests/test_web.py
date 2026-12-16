@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import httpx
 import openpyxl
 import pytest
+from playwright.sync_api import sync_playwright
 
 from bidsmart import run, web
 from bidsmart.autotrader import Price
@@ -544,3 +545,23 @@ def test_a_bca_upload_is_read_and_labelled(site, monkeypatch, tmp_path):
     assert now["session"]["auctions"] == ["BCA"]
     every = now["cars"] + [car for group in now["others"] for car in group["cars"]]
     assert [(car["reg"], car["auction"]) for car in every] == [("DE67XYZ", "BCA")]
+
+
+def test_an_upload_can_be_deleted_from_the_list(site):
+    upload(site)
+    reg = state(site, site.get("/api/state").json()["files"][0]["id"])["cars"][0]["reg"]
+    post(site, "/api/pick", {"reg": reg})
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page.set_default_timeout(5000)
+        page.goto(str(site.base_url))
+        page.get_by_role("button", name="Delete export.xlsx").click()
+        assert len(site.app.history.list(date.today())) == 1  # asked twice
+        page.get_by_role("button", name="Yes, delete export.xlsx").click()
+        page.locator(".file").wait_for(state="detached")
+        browser.close()
+
+    after = site.get("/api/state").json()
+    assert after["files"] == [] and [pick["card"]["reg"] for pick in after["picks"]] == [reg]
