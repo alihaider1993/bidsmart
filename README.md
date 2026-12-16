@@ -14,7 +14,7 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 
 ## Screenshots
 
-All cars, registrations, files and prices shown here are made up.
+These are real cars from BCA and Manheim auction files, checked on 16 December 2026: 134 BCA cars and 20 upcoming Manheim cars. Prices and bids are that day's estimates. The Google Calendar connection shown is a stand-in.
 
 ### Uploaded files
 
@@ -34,7 +34,7 @@ Cars selling under £5,000 come first. BCA's minor notes show as warnings on the
 
 ### One car in detail
 
-The bid sum line by line, what to check in person, the adverts Claude thinks are a different version, and a box for your own price.
+The MOT history, what to check in person, the bid sum line by line, the adverts Claude thinks are a different version (bids unchanged while comparing), and a box for your own price.
 
 <img src="docs/images/car-detail.png" width="380" alt="One car card opened, showing the risk note, MOT summary, the bid worked out line by line and an advert Claude says is another version">
 
@@ -42,7 +42,7 @@ The bid sum line by line, what to check in person, the adverts Claude thinks are
 
 A dropped car is never hidden: it is listed with the reason.
 
-![Two dropped cars, one a non-runner with a seized engine and one a salvaged vehicle](docs/images/dropped.png)
+![The 13 BCA cars dropped, each with its reason, such as salvaged vehicle, serious accident damage, non-runner or a mileage that went down](docs/images/dropped.png)
 
 ### My Picks
 
