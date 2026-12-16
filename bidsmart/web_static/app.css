@@ -51,6 +51,7 @@ h3 .when { font: 400 14px "Segoe UI", system-ui, sans-serif; margin-left: 10px; 
 .good { background: var(--good-soft); color: var(--good); }
 .warn { background: var(--warn-soft); color: var(--warn); }
 .bad { background: var(--bad-soft); color: var(--bad); }
+.auction { border: 1px solid currentColor; color: var(--muted); }
 .risk { border-left: 3px solid var(--silver); padding-left: 10px; margin: 6px 0 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .risk.medium { border-color: var(--warn); }
 .risk.high { border-color: var(--bad); }

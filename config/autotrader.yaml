@@ -2,15 +2,22 @@
 
 make_names:
   DS: DS AUTOMOBILES
+  MERCEDES-BENZ: Mercedes-Benz
 
 model_names:
   RAV 4: RAV4
   AYGO X-PRESSION VVT-I: AYGO  # trim written into the model name
 
+# BCA gives the engine badge as the model. Each pattern applies to its own make only.
+model_patterns:
+  MERCEDES-BENZ:
+    '^A ?\d{3}( D)?$': A Class
+
 # Dropped from the end of a model name ("TRANSIT CONNECT 240 L2 DIESEL").
 model_extra_words: '^(DIESEL|PETROL|HATCHBACK|ESTATE|SALOON|\d{3}|L\d|H\d|SWB|MWB|LWB)$'
 
 fuel_names:
+  Petrol/Electric: Petrol Hybrid
   Petrol/Hybrid: Petrol Hybrid
   Diesel/Hybrid: Diesel Hybrid
   Petrol PHEV: Petrol Plug-in Hybrid

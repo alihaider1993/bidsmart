@@ -193,6 +193,9 @@ def _model(car: Car) -> str:
     while len(words) > 1 and re.match(CONFIG["model_extra_words"], words[-1]):
         words.pop()
     name = " ".join(words)
+    for pattern, model in CONFIG["model_patterns"].get(car.make, {}).items():
+        if re.match(pattern, name, re.IGNORECASE):
+            return model
     return CONFIG["model_names"].get(name, name)
 
 

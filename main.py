@@ -10,7 +10,7 @@ from bidsmart import run
 from bidsmart.dvla import DvlaAuthError
 from bidsmart.dvsa import DvsaAuthError
 from bidsmart.filters import Filters
-from bidsmart.loader import NotAManheimExport
+from bidsmart.loader import NotAnExport
 from bidsmart.money import default_settings
 from bidsmart.output import write_excel
 from bidsmart.ranking import load_money_rules, rank
@@ -35,7 +35,7 @@ def main() -> None:
     try:
         results = run.check_export(
             args.export, Filters(min_age=args.min_age), date.today(), limit=args.limit)
-    except (NotAManheimExport, DvlaAuthError, DvsaAuthError) as error:
+    except (NotAnExport, DvlaAuthError, DvsaAuthError) as error:
         sys.exit(str(error))
 
     counts = Counter(result.status for result in results)

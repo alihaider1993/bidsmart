@@ -1,6 +1,9 @@
 from datetime import date, timedelta
 
-from bidsmart.filters import Filters, exclusion_reason
+import pytest
+
+
+from bidsmart.filters import Filters, exclusion_reason, repeat_listings
 from tests.factories import TODAY, make_car
 
 
@@ -38,3 +41,11 @@ def test_makes_match_in_any_case():
     assert reason(car, include_makes=("ford",)) is None
     assert "make" in reason(car, include_makes=("Kia",))
     assert "make" in reason(car, exclude_makes=("Ford",))
+
+
+@pytest.mark.parametrize("lot, where", [("12", "the BCA listing in lot 12"), (None, "the BCA listing")])
+def test_a_repeat_says_which_auction_listing_is_used(lot, where):
+    cars = [make_car(auction="BCA", lot_no=lot, event_date=TODAY),
+            make_car(auction="BCA", event_date=TODAY + timedelta(days=3))]
+
+    assert repeat_listings(cars, TODAY) == {1: f"Same registration listed again; {where} is used"}

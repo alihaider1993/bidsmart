@@ -12,12 +12,18 @@ Updated 2026-12-09. Lines marked **(builder's call)** were not discussed with th
 - 2026-12-13: the main screen is now **Uploaded files**: every upload is a session (`output/sessions/`, 90 days, `bidsmart/history.py`) listed newest first with its cars read, cars shortlisted, sale range and price age; there is no "Today's cars". Up to 4 files can be uploaded together as one session. Passed sales stay visible but are greyed and cannot be picked. The single saved run of earlier versions (`output/latest.pkl`) is imported once as a session.
 - Run the checks: `.venv\Scripts\python.exe main.py "data\<export>.xlsx"` (add `--no-prices` to skip AutoTrader); tests: `.venv\Scripts\python.exe -m pytest -q`.
 
+- 2026-12-16: the owner switched Claude from Haiku 5.5 to Sonnet 5.5 (about 20 times the price per token). The trial above was on Haiku, so the advert check stays on compare until Sonnet's results are reviewed.
+
+- 2026-12-16: BCA exports added, in the same upload button. Live test (both BCA samples, 134 cars, plus 20 Manheim): 79 on the shortlist, AutoTrader not blocked, Mercedes searches matched A-Class adverts, about 17 minutes. Sonnet 5.5 (79 notes, 98 advert checks) cost about $0.91 at list price with no cut-off answers; its check would change 20 of 59 bids (10 lower), against 6 of 40 on Haiku, so it stays on compare until reviewed. The notes have not been checked by hand.
+
+- 2026-12-16 (owner): an upload is all Manheim or all BCA; a mix is refused. The live test above mixed them before this rule.
+
 ## Purpose
 A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF), a VAT-registered car buyer, takes a Manheim UK search export (up to 1,000 cars) and needs to know which are worth bidding on (up to 100) and the most to bid on each. They run the tool themselves.
 
 **Goals:** a trustworthy shortlist; a max bid the customer can check line by line; usable without a developer.
 
-**Non-goals:** placing bids; CAP pricing; hosting or user accounts; BCA exports (dropped for now).
+**Non-goals:** placing bids; CAP pricing; hosting or user accounts; other auctions.
 
 **Failure, even if it runs:** a bad or unchecked car presented as sound; a max bid that loses money; a missing value silently treated as good.
 
@@ -40,7 +46,7 @@ A paying customer, ZAK Motors (ZAK MOTORS LTD, used car dealer, Windsor, SL4 4QF
 4. Drop red flags, score the rest out of 100, set aside unverified cars.
 5. Rank the scored cars, older and newer taking turns.
 6. AutoTrader search in rank order.
-7. Calculate max bids, apply the max bid limit, show up to 100 cars plus the other lists. Download as Excel **(builder's call)**, with a "Keepers" column (Manheim's "Number of Keepers") after Miles, and with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows the later of the export's date and DVSA's, which scoring also uses. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
+7. Calculate max bids, apply the max bid limit, show up to 100 cars plus the other lists. Download as Excel **(builder's call)**, with a "Keepers" column (Manheim's "Number of Keepers") after Miles, and with an "MOT fails" column on every car list: each fail in a few words, one line per year (`config/mot_wording.yaml`). Before it, an "MOT expiry" column shows DVSA's date, or the export's if DVSA has none; scoring uses the same. Next to it, an "MOT advisories" column does the same for advisories and minor faults, without non-fault notes. Passes and fails fixed at the test are left out.
 
 The 100 places go first to cars selling under £5,000, then to the rest in rank order (owner's rule, 2026-12-10). Graded cars are priced in rank order until 100 such cheaper cars are found, up to 150 graded searches in a run **(builder's call)**. Owner, 2026-12-13: raised from 500 rows, 40 cars and 60 searches; the search limit is the builder's call and raises the AutoTrader load.
 
@@ -57,6 +63,9 @@ The 100 places go first to cars selling under £5,000, then to the rest in rank 
 - Blanks are normal and load as None.
 - Odometer in Km is converted to miles. Hours counts as no odometer **(builder's call)**.
 
+## BCA exports (owner, 2026-12-16)
+See `docs/superpowers/specs/2026-12-16-bca-upload-design.md`. Sheet `Report`: headings on row 1, cars from row 4. CAP, Glass and Buy Now prices are not read. Serious notes drop a car (`serious_notes` in `config/scoring.yaml`); other notes, including DVSA discrepancy and mileage unknown or incorrect, are flagged. A note with new serious wording is only flagged until added to the list. Unknown in BCA, and costing no points: keepers, odometer warranty, V5, write-off category.
+
 ## Rules
 Points and thresholds live in `config/scoring.yaml`.
 
@@ -69,7 +78,9 @@ Points and thresholds live in `config/scoring.yaml`.
 
 Convert units before comparing mileages, and show the readings behind any drop.
 
-**Flagged (shown, no drop):** DVLA colour differs from listing; V5 not held by Manheim.
+**Flagged (shown, no drop):** DVLA colour differs from listing (DVLA's is shown); V5 not held by Manheim.
+
+DVLA and DVSA findings are treated as accurate and win over either listing (owner, 2026-12-16).
 
 **Not graded (owner's change, 2026-12-10):** no Manheim grade but otherwise checked. Scored with the grade 4 points **(builder's call)** and ranked with the graded cars, so they can take shortlist places, marked "Not graded". Every one is searched, a second time if no price comes back. Those without a place are all listed on their own sheet; unpriced ones have no selling price or max bid.
 

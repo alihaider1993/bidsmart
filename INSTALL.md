@@ -10,9 +10,11 @@
 
 ## Each day
 
-1. In Manheim, search and download the results as Excel.
+1. In Manheim or BCA, search and download the results as Excel.
 2. Double-click **BidSmart** on the Desktop. A black window opens, then the page opens in your browser. Keep the black window open.
-3. Press **Upload Manheim files** and choose the Excel file. If Manheim gave you more than one (its downloads stop at 500 cars), choose up to four together: they are checked as one.
+3. Press **Upload auction files** and choose the Excel file. BidSmart tells Manheim and BCA files apart itself, and every upload and car says which it came from. You can choose up to four files together, all Manheim or all BCA: they are checked as one. The two auctions cannot be mixed in one upload.
+
+   BCA's notes matter: a car marked salvaged, seriously accident damaged, non-runner or will not start, engine seized, no catalytic converter or "only faults" is dropped. Its other notes show on the car. BCA does not say how many keepers a car has or whether the odometer is warranted, so check those yourself.
 4. A second browser window opens for AutoTrader. Leave it alone until the cars appear. This takes several minutes.
 5. When the cars appear, press **Add to My Picks** on the ones you want to bid on. Every file you upload is kept on the **Uploaded files** screen for 90 days: press **Open** to see its cars again, even weeks later. A car whose sale has passed is greyed out and cannot be picked.
 6. In **My Picks**, type the sale time if you know it.

@@ -14,7 +14,7 @@ from bidsmart.ranking import load_money_rules
 from bidsmart.risk import RiskNote
 from bidsmart.shortlist import Line, Shortlist
 
-CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles", "Keepers"]
+CAR_HEADINGS = ["Reg", "Make", "Model", "Derivative", "Gearbox", "Year", "Miles", "Keepers", "Auction"]
 SHORTLIST_HEADINGS = CAR_HEADINGS + [
     "Grade", "Max bid", "Selling price", "MOT expiry", "MOT fails", "MOT advisories", "Check before bidding",
     "AutoTrader low", "AutoTrader median", "AutoTrader high",
@@ -40,7 +40,7 @@ NOTES = [
     "No repair cost is taken off. Inspect the car and allow for repairs yourself.",
     "Price confidence is Low when fewer than 5 similar adverts were found.",
     "The shortlist gives places to cars selling under the lower price first, then to the rest.",
-    "Not graded: Manheim gave no grade. Such cars can be on the shortlist; check each before bidding.",
+    "Not graded: the auction gave no grade. Such cars can be on the shortlist; check each before bidding.",
     "The Not graded sheet holds the ones without a place on the shortlist.",
     "Where the listing had no odometer, Miles is the last MOT reading (see Check). The car has likely done more.",
     "Check before bidding is written by Claude, an AI, from the MOT history only. It can be wrong.",
@@ -78,7 +78,7 @@ def write_picks(picks: list[dict], path: Path) -> None:
     sheet = book.active
     sheet.title = "My Picks"
     headings = ["Sale date", "Sale time", "Reg", "Car", "Year", "Miles", "Grade", "Lot",
-                "Location", "Max bid", "Selling price", "MOT expiry", "Warning"]
+                "Location", "Max bid", "Selling price", "MOT expiry", "Warning", "Auction"]
     _table(sheet, headings, [])
     for pick in picks:
         car, warning = pick["card"], pick.get("warning")
@@ -87,11 +87,12 @@ def write_picks(picks: list[dict], path: Path) -> None:
             date.fromisoformat(car["sale"]) if car["sale"] else None, pick["time"] or None,
             car["reg"], car["name"], car["year"], car["miles"], car["grade"] or "Not graded",
             car["lot"], car["place"], None if stop else car["max_bid"], car["sell"],
-            car["mot_expiry"], warning["text"] if warning else None])
+            car["mot_expiry"], warning["text"] if warning else None,
+            car.get("auction", "Manheim")])
         for heading in ("Max bid", "Selling price"):
             sheet.cell(sheet.max_row, headings.index(heading) + 1).number_format = "£#,##0"
     sheet.column_dimensions["D"].width = 30
-    sheet.column_dimensions[get_column_letter(len(headings))].width = 50
+    sheet.column_dimensions[get_column_letter(headings.index("Warning") + 1)].width = 50
     book.save(path)
 
 
@@ -157,7 +158,7 @@ def _mot(result: Result) -> list:
 def _car(result: Result) -> list:
     car = result.car
     return [car.reg, car.make, car.model, car.derivative, car.gearbox, car.reg_date.year,
-            car.odometer_miles, car.keepers]
+            car.odometer_miles, car.keepers, car.auction]
 
 
 def _table(sheet, headings: list[str], rows: list[list]) -> None:

@@ -4,7 +4,7 @@ from pydantic import BaseModel
 
 from bidsmart.claude import Claude
 
-CONFIG = {"model": "claude-haiku-5-5", "effort": "low", "max_tokens": 2000, "at_once": 5}
+CONFIG = {"model": "claude-sonnet-5-5", "effort": "low", "max_tokens": 2000, "at_once": 5}
 
 
 class Answer(BaseModel):
@@ -21,6 +21,7 @@ class FakeClient:
 
     def __init__(self, *replies):
         self.replies, self.requests = list(replies), []
+        self.beta = self
         self.messages = self
 
     def parse(self, **request):
@@ -45,17 +46,19 @@ def ask(model, user="a car"):
     return model.ask("rules", user, Answer)
 
 
-def test_typed_answer_comes_back_and_the_request_is_for_haiku(tmp_path):
+def test_typed_answer_comes_back_and_the_request_is_for_sonnet(tmp_path):
     model, client = claude(tmp_path, Reply(Answer(colour="red")))
 
     assert ask(model) == Answer(colour="red")
 
     sent = client.requests[0]
     assert (sent["model"], sent["output_config"], sent["max_tokens"]) == (
-        "claude-haiku-5-5", {"effort": "low"}, 2000)
+        "claude-sonnet-5-5", {"effort": "low"}, 2000)
     assert (sent["system"], sent["messages"], sent["output_format"]) == (
         "rules", [{"role": "user", "content": "a car"}], Answer)
-    assert not {"temperature", "thinking"} & set(sent)  # Haiku 5.5 rejects or needs neither
+    assert not {"temperature", "thinking"} & set(sent)  # Sonnet 5.5 rejects or needs neither
+    # A declined request is retried on another model by the API itself.
+    assert (sent["betas"], sent["fallbacks"]) == (["server-side-fallback-2026-07-01"], "default")
 
 
 def test_the_same_question_is_only_paid_for_once(tmp_path):

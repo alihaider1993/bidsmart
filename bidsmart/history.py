@@ -90,6 +90,7 @@ class SessionStore:
         meta = {
             "id": key, "uploaded": uploaded.isoformat(), "files": list(files),
             "read": len(latest.results), "shortlisted": len(latest.shortlist.cars),
+            "auctions": sorted({result.car.auction for result in latest.results}),
             "sales": sorted(line.result.car.event_date.isoformat()
                             for line in latest.shortlist.cars if line.result.car.event_date),
         }
@@ -119,6 +120,7 @@ def _summary(meta: dict, today: date) -> dict:
     ahead = sum(day >= today.isoformat() for day in sales)
     state = "undated" if not sales else "ahead" if ahead == len(sales) else "past" if not ahead else "some"
     return {**{k: meta[k] for k in ("id", "files", "uploaded", "read", "shortlisted")},
+            "auctions": meta.get("auctions", ["Manheim"]),  # saved before BCA files were read
             "state": state, "first_sale": sales[0] if sales else None,
             "last_sale": sales[-1] if sales else None}
 

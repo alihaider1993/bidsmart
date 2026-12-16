@@ -130,3 +130,8 @@ def test_a_dropped_or_worthless_car_says_stop():
     assert card(priced(median=600), RULES)["verdict"] == "stop"
     assert card(priced(), RULES)["verdict"] is None
     assert card(Line(Result(make_car(), "scored", 100)), RULES)["verdict"] is None
+
+
+def test_card_says_which_auction_the_car_is_from():
+    assert card(priced(auction="BCA"), RULES)["auction"] == "BCA"
+    assert card(priced(), RULES)["auction"] == "Manheim"

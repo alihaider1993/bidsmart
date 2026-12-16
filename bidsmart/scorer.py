@@ -48,7 +48,7 @@ def use_mot_mileage(car: Car, dvla: DvlaResult, dvsa: DvsaResult) -> tuple[Car, 
 
 
 def score_car(car: Car, dvla: DvlaResult, dvsa: DvsaResult, today: date, rules: dict) -> Assessment:
-    flags = _flags(car, dvla, today, rules)
+    flags = _flags(car, dvla, today, rules) + _note_flags(car, rules)
     drops = _drop_reasons(car, dvla, dvsa, rules)
     if drops:
         return Assessment("dropped", reasons=drops, flags=flags)
@@ -66,6 +66,9 @@ def _drop_reasons(car: Car, dvla: DvlaResult, dvsa: DvsaResult, rules: dict) -> 
     reasons = []
     if car.vcar and car.vcar != "No":
         reasons.append(f"Write-off marker: {car.vcar}")
+    notes = ", ".join(car.notes)
+    reasons += [f"BCA says: {rule['reason']}" for rule in rules["serious_notes"]
+                if re.search(rule["pattern"], notes, re.IGNORECASE)]
     if dvla.ok and dvla.marked_for_export:
         reasons.append("DVLA shows it is marked for export")
     # No record is the owner's reason to leave a car out; a busy service is not.
@@ -107,11 +110,19 @@ def _flags(car: Car, dvla: DvlaResult, today: date, rules: dict) -> list[str]:
     flags = []
     if dvla.colour and car.colour and dvla.colour not in car.colour:
         flags.append(f"Colour differs: listed {car.colour}, DVLA says {dvla.colour}")
-    if car.v5 not in rules["v5_held"]:
+    # BCA does not say who holds the V5; its notes say when there is a problem.
+    if car.auction == "Manheim" and car.v5 not in rules["v5_held"]:
         flags.append("V5 is not held by Manheim")
     if car.event_date == today:
         flags.append("Sale is today: check the time")
     return flags
+
+
+def _note_flags(car: Car, rules: dict) -> list[str]:
+    """BCA's other notes, in its own words. Serious ones are already the reason for a drop."""
+    return [f"BCA: {note}" for note in car.notes
+            if not any(re.search(rule["pattern"], note, re.IGNORECASE)
+                       for rule in rules["serious_notes"])]
 
 
 def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -> list[tuple[int, str]]:
@@ -145,9 +156,9 @@ def _penalties(car: Car, tests: tuple[MotTest, ...], today: date, rules: dict) -
 
     if age >= rules["mot_exempt_years"] and _has_gap(tests, today, rules["mot_gap"]):
         found.append((rules["mot_gap"]["points"], "Gap in MOT history"))
-    if not car.odometer_warranted:
+    if car.odometer_warranted is False:
         found.append((rules["not_warranted_points"], "Odometer not warranted"))
-    if not car.services:
+    if not car.services and not car.service_history:
         found.append((rules["no_service_points"], "No service history"))
 
     mileage_rule = rules["high_mileage"]

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bidsmart.cache import write_cache
-from bidsmart.dvsa import DvsaAuthError, DvsaClient
+from bidsmart.dvsa import DvsaAuthError, DvsaClient, MotTest, mot_expiry
 
 
 def mot(completed, result="PASSED", miles="50000", unit="MI", read="READ", defects=()):
@@ -196,3 +196,15 @@ def test_expiry_date_is_read_from_a_pass(tmp_path):
     result = dvsa(FakeDvsa((200, vehicle(passed, failed))), tmp_path).lookup("AB18CDE")
 
     assert [test.expires for test in result.tests] == [date(2026, 3, 3), None]
+
+
+@pytest.mark.parametrize("listed, expiries, expected", [
+    (date(2027, 9, 29), [date(2027, 3, 1)], date(2027, 3, 1)),
+    (date(2027, 9, 29), [date(2026, 3, 1), date(2027, 3, 1)], date(2027, 3, 1)),
+    (date(2027, 9, 29), [None], date(2027, 9, 29)),
+    (None, [], None)])
+def test_dvsa_mot_expiry_wins_over_the_listing(listed, expiries, expected):
+    tests = tuple(MotTest(date=date(2026, 1, 1), passed=True, miles=None, advisories=(),
+                          expires=expires) for expires in expiries)
+
+    assert mot_expiry(listed, tests) == expected

@@ -53,6 +53,15 @@ mot_due:
   days: 30
   points: 5
 
+# BCA's notes that drop a car. Matched in any case against all its notes together.
+serious_notes:
+  - {pattern: 'salvaged', reason: salvaged vehicle}
+  - {pattern: 'serious accident damage', reason: serious accident damage}
+  - {pattern: 'non[- ]?(runner|starter)|\bNR\b|(will not|won''?t|does not) start', reason: non-runner or will not start}
+  - {pattern: 'only faults', reason: 'no guarantee, only faults'}
+  - {pattern: 'engine seized|needs new engine', reason: engine seized or needs a new one}
+  - {pattern: 'no cat(alytic)? convert', reason: no catalytic converter}
+
 v5_held:
   - With Manheim
   - Copy with Manheim

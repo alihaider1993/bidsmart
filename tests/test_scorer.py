@@ -319,3 +319,49 @@ def test_a_later_mot_without_a_reading_is_passed_over():
 ])
 def test_otherwise_the_listing_is_left_as_it_is(car, dvla, dvsa):
     assert use_mot_mileage(car, dvla, dvsa) == (car, [])
+
+
+# --- BCA ---
+
+def bca_car(*notes, **changes):
+    values = dict(auction="BCA", v5=None, vcar=None, keepers=None, odometer_warranted=None, notes=notes)
+    return make_car(**{**values, **changes})
+
+
+@pytest.mark.parametrize("note", [
+    "Salvaged Vehicle", "Serious Accident Damage", "NON RUNNER - Dash Lights up",
+    "No Guarantee Only Faults", "Non Runner - Engine Seized", "Fault - NO CAT CONVERTER"])
+def test_a_serious_bca_note_drops_the_car(note):
+    result = assess(bca_car(note))
+
+    assert result.status == "dropped"
+    assert result.reasons[0].startswith("BCA says: ")
+
+
+@pytest.mark.parametrize("note", [
+    "DVSA Discrepancy", "Mileage Incorrect - Vosa shows discrepancies", "Miles - Unknown",
+    "Interior Odour - Smoke", "NO V5 - buyer to apply"])
+def test_a_minor_bca_note_is_flagged_and_loses_nothing(note):
+    result = assess(bca_car(note))
+
+    assert (result.status, result.score, result.flags) == ("scored", 100, [f"BCA: {note}"])
+
+
+def test_what_bca_does_not_say_costs_nothing_and_flags_nothing():
+    result = assess(bca_car())
+
+    assert (result.score, result.reasons, result.flags) == (100, [], [])
+
+
+@pytest.mark.parametrize("history, score", [(True, 100), (False, 90)])
+def test_history_without_a_count_is_still_history(history, score):
+    assert assess(bca_car(services=0, service_history=history)).score == score
+
+
+def test_a_manheim_car_not_warranted_still_loses_points():
+    assert assess(make_car(odometer_warranted=False)).score == 90
+
+
+@pytest.mark.parametrize("note", ["Will not start", "Won't Start", "Non Starter", "Does not start"])
+def test_a_car_that_will_not_start_is_dropped(note):
+    assert assess(bca_car(note)).status == "dropped"

@@ -49,7 +49,9 @@ class Claude:
         if self._stopped:
             return None
         try:
-            reply = self._client.messages.parse(
+            # fallbacks: a declined request is retried on another model by the API.
+            reply = self._client.beta.messages.parse(
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default",
                 model=self.config["model"], max_tokens=self.config["max_tokens"],
                 output_config={"effort": self.config["effort"]}, system=system,
                 messages=[{"role": "user", "content": user}], output_format=answer)

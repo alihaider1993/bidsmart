@@ -104,3 +104,11 @@ def test_the_same_fault_at_front_and_rear_is_not_one_repeat():
         make_mot(date(2025, 3, 1), advisories=("Rear Brake disc worn (1.1.14 (a) (i))",)))
 
     assert "Recorded at more than one visit: nothing" in sent
+
+
+def test_bca_note_text_is_never_sent():
+    claude = FakeClaude()
+
+    write_notes([line(auction="BCA", notes=("NOTE-XYZ",))], claude)
+
+    assert "NOTE-XYZ" not in str(vars(claude))

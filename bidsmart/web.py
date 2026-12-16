@@ -27,7 +27,7 @@ from bidsmart.filters import Filters
 from bidsmart.gcal import CalendarError
 from bidsmart.history import SessionStore
 from bidsmart.latest import Latest
-from bidsmart.loader import NotAManheimExport
+from bidsmart.loader import NotAnExport
 from bidsmart.money import Settings, default_settings
 from bidsmart.output import write_excel, write_picks
 from bidsmart.picks import PickStore
@@ -121,7 +121,7 @@ class App:
     # --- the daily run ---
 
     def start_run(self, files: list[tuple[str, bytes]]) -> None:
-        """Check one or more Manheim files together, as a single upload."""
+        """Check one or more auction files together, as a single upload."""
         with self._lock:
             if self.job["running"]:
                 raise Refused("A file is already being checked.", HTTPStatus.CONFLICT)
@@ -135,7 +135,7 @@ class App:
             if missing:
                 raise Refused("These keys are missing from the .env file: " + ", ".join(missing))
             key = self._build(files)
-        except (Refused, NotAManheimExport, DvlaAuthError, DvsaAuthError) as problem:
+        except (Refused, NotAnExport, DvlaAuthError, DvsaAuthError) as problem:
             error = str(problem)
         except Exception as problem:  # shown on the page; the details stay in the window
             traceback.print_exc()

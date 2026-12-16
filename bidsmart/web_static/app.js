@@ -163,7 +163,7 @@ function card(c, { why = false, priceable = true } = {}) {
       ${c.max_bid ? `<div class="bid">Bid up to<b>${gbp(c.max_bid)}</b>sells ${gbp(c.sell)}</div>` : ""}</div>
     <div class="meta">${esc(facts.filter(Boolean).join(" · "))}<br>${esc([sale, place].filter(Boolean).join(" · "))}</div>
     ${why && c.note ? `<p class="why">${esc(c.note)}</p>` : ""}
-    ${c.passed ? '<span class="chip bad">Sale passed</span>' : ""}${c.chips.map(([text, tone]) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`).join("")}
+    ${auctionChip(c.auction || "Manheim")}${c.passed ? '<span class="chip bad">Sale passed</span>' : ""}${c.chips.map(([text, tone]) => `<span class="chip ${esc(tone)}">${esc(text)}</span>`).join("")}
     ${riskNote(c.risk)}
     <details data-key="${esc(key)}" ${ui.open.has(key) ? "open" : ""}><summary data-focus="${esc(key)}">MOT history and bid sum</summary>
       ${c.derivative ? `<p>${esc(c.derivative)}${c.colour ? `, ${esc(c.colour)}` : ""}</p>` : ""}
@@ -213,22 +213,24 @@ const SALES = { ahead: ["Sales ahead", "good"], some: ["Some sales passed", "war
 const saleRange = (f) => !f.first_sale ? "No sale dates"
   : f.first_sale === f.last_sale ? shortDay(f.first_sale) : `${shortDay(f.first_sale)} – ${shortDay(f.last_sale)}`;
 const fileName = (f) => f.files.join(" + ");
+// Cars and uploads saved before BCA files were read have no auction: they are Manheim.
+const auctionChip = (...names) => names.length ? `<span class="chip auction">${esc(names.join(" and "))}</span>` : "";
 
 function filesView() {
   if (!data.files.length) {
     return `<h1>Uploaded files</h1><p class="sub">${data.local
-      ? `Upload the Manheim search results (.xlsx) to see which cars are worth bidding on. You can choose up to ${MAX_FILES} files at once: they are checked together as one upload.`
-      : "Nothing uploaded yet. Upload the Manheim file on the office computer."}</p>`;
+      ? `Upload a Manheim or BCA export (.xlsx) to see which cars are worth bidding on. You can choose up to ${MAX_FILES} files from the same auction at once: they are checked together as one upload.`
+      : "Nothing uploaded yet. Upload the auction file on the office computer."}</p>`;
   }
   const days = [...new Set(data.files.map((f) => f.uploaded.slice(0, 10)))];
   return `<h1>Uploaded files</h1>
-    <p class="sub">Every Manheim file you have uploaded, newest first. Open one to see the cars it shortlisted. Uploads are kept for 90 days.</p>
+    <p class="sub">Every Manheim and BCA file you have uploaded, newest first. Open one to see the cars it shortlisted. Uploads are kept for 90 days.</p>
     ${days.map((d) => `<h3>${esc(longDay(d))}</h3>${data.files.filter((f) => f.uploaded.startsWith(d)).map((f) => {
       const [text, tone] = SALES[f.state];
       return `<div class="file ${f.state === "past" ? "passed" : ""}"><div><h2>${esc(fileName(f))}</h2>
         <p class="sub">Uploaded ${esc(uploadedAt(f.uploaded))} · ${f.read} cars read · <b>${f.shortlisted} shortlisted</b></p>
         <p class="sub">${esc(saleRange(f))} · ${esc(priceAge(f.uploaded))}</p>
-        <span class="chip ${tone}">${text}</span></div>
+        ${auctionChip(...f.auctions)}<span class="chip ${tone}">${text}</span></div>
         <button type="button" class="main" data-open="${esc(f.id)}" data-focus="open-${esc(f.id)}" aria-label="Open ${esc(fileName(f))}">Open</button></div>`;
     }).join("")}`).join("")}`;
 }
@@ -240,7 +242,7 @@ function sessionView() {
     : `${data.cars.length} worth bidding on.`;
   return `<button type="button" class="back" data-view="files" data-focus="back">← All files</button>
     <h1>${esc(data.file)}</h1>
-    <p class="sub">${esc(about)}</p>
+    <p class="sub">${f ? auctionChip(...f.auctions) : ""}${esc(about)}</p>
     <div class="tools">
       <input type="search" id="search" placeholder="Search reg or model" aria-label="Search reg or model" value="${esc(ui.search)}">
       <select id="sort" aria-label="Sort by" data-focus="sort">${Object.entries(SORTS).map(([key, [label]]) =>
@@ -269,7 +271,7 @@ function pickRow(pick) {
   const place = [c.lot ? `Lot ${c.lot}` : null, c.place, c.grade === null ? "Not graded" : null].filter(Boolean).join(" · ");
   const calendar = !data.calendar.connected ? "" : pick.in_calendar ? "In your calendar"
     : c.sale ? "Not in your calendar yet" : "No sale date, so no calendar entry";
-  return `<div class="row"><div><span class="plate">${esc(c.reg)}</span><br>${esc(c.name)}
+  return `<div class="row"><div><span class="plate">${esc(c.reg)}</span> ${auctionChip(c.auction || "Manheim")}<br>${esc(c.name)}
       <p class="sub">${esc([place, calendar].filter(Boolean).join(" · "))}</p>
       ${pick.warning ? `<p class="why">${esc(pick.warning.text)}</p>` : ""}</div>
     <div>${c.sale ? `<label>Sale time<input type="time" value="${esc(pick.time)}" data-time="${esc(c.reg)}" data-focus="time-${esc(c.reg)}"></label>` : ""}</div>
@@ -285,7 +287,7 @@ function picksView() {
   return `<h1>My Picks</h1><p class="sub">Grouped by sale day, soonest first.</p>
     <div class="box totals"><div><b>${toBid().length}</b><span>${toBid().length === 1 ? "car" : "cars"} to bid on</span></div>
       <div><b>${gbp(total())}</b><span>total if you won every one at the max bid</span></div></div>
-    <div class="box">${calendarLine()}<p class="sub">Manheim's file gives the sale day, not the time. Type the time if you know it.</p></div>
+    <div class="box">${calendarLine()}<p class="sub">The auction's file gives the sale day, not the time. Type the time if you know it.</p></div>
     ${days.map((d) => `<h3>${d ? esc(longDay(d)) : "Sale date not announced"}${
       d ? `<span class="when ${daysAway(d) <= 1 ? "soon" : ""}">${away(d)}</span>` : ""}</h3>
       ${data.picks.filter((p) => p.card.sale === d).map(pickRow).join("")}`).join("")}

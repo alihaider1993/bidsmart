@@ -1,5 +1,5 @@
 """The customer's filters, applied before any lookup."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from bidsmart.models import Car
@@ -38,6 +38,21 @@ def exclusion_reason(car: Car, filters: Filters, today: date) -> str | None:
     return None
 
 
+def carry_warnings(cars: list[Car]) -> list[Car]:
+    """Give every listing of a registration the damage any one of them declares.
+
+    Only one listing is kept, and it may not be the one that says.
+    """
+    marker: dict[str, str] = {}
+    notes: dict[str, dict[str, None]] = {}  # reg -> its notes, once each, in order
+    for car in cars:
+        if car.vcar and car.vcar != "No":
+            marker[car.reg] = car.vcar
+        notes.setdefault(car.reg, {}).update(dict.fromkeys(car.notes))
+    return [replace(car, vcar=marker.get(car.reg, car.vcar), notes=tuple(notes[car.reg]))
+            for car in cars]
+
+
 def repeat_listings(cars: list[Car], today: date) -> dict[int, str]:
     """Position -> why, for every row that lists a registration already listed.
 
@@ -59,8 +74,8 @@ def repeat_listings(cars: list[Car], today: date) -> dict[int, str]:
     for positions in by_reg.values():
         kept = min(positions, key=preference)
         lot = cars[kept].lot_no
+        listing = f"the {cars[kept].auction} listing" + (f" in lot {lot}" if lot else "")
         for position in positions:
             if position != kept:
-                skipped[position] = ("Same registration listed again; the listing"
-                                     + (f" in lot {lot}" if lot else "") + " is used")
+                skipped[position] = f"Same registration listed again; {listing} is used"
     return skipped

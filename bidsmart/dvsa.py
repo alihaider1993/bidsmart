@@ -125,9 +125,8 @@ class DvsaClient:
 
 
 def mot_expiry(export_date: date | None, tests: tuple[MotTest, ...]) -> date | None:
-    """The latest known, as the MOT may have been renewed since the export."""
-    dates = [export_date, *(test.expires for test in tests)]
-    return max((day for day in dates if day), default=None)
+    """DVSA's latest, which wins over the listing. The listing's only if DVSA has none."""
+    return max((test.expires for test in tests if test.expires), default=export_date)
 
 
 def _result(data: dict) -> DvsaResult:

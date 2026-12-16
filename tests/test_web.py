@@ -10,11 +10,12 @@ import pytest
 from bidsmart import run, web
 from bidsmart.autotrader import Price
 from bidsmart.graph import Result
-from bidsmart.loader import NotAManheimExport
+from bidsmart.loader import NotAnExport, load_export
 from bidsmart.risk import RiskNote
 from bidsmart.shortlist import build_shortlist
 from bidsmart.web import App, make_server
 from tests.factories import make_car, make_mot
+from tests.test_bca import bca_book
 from tests.test_picks import FakeCalendar
 
 SALE = date.today() + timedelta(days=4)
@@ -133,7 +134,7 @@ def test_upload_builds_the_cards_and_the_other_cars(site):
 
 def test_a_wrong_file_is_explained(site, monkeypatch):
     def refuse(*args, **kwargs):
-        raise NotAManheimExport("This is not a Manheim export")
+        raise NotAnExport("This is not a Manheim export")
 
     monkeypatch.setattr(run, "check_export", refuse)
 
@@ -406,7 +407,7 @@ def test_the_finished_job_names_the_new_session(site):
 
 def test_an_upload_that_fails_adds_no_session(site, monkeypatch):
     def refuse(*args, **kwargs):
-        raise NotAManheimExport("This is not a Manheim export")
+        raise NotAnExport("This is not a Manheim export")
 
     monkeypatch.setattr(run, "check_export", refuse)
 
@@ -527,3 +528,19 @@ def test_a_badly_described_upload_is_refused(site, sizes, many):
 
     assert reply.status_code == 400
     assert site.get("/api/state").json()["files"] == []
+
+
+def test_a_bca_upload_is_read_and_labelled(site, monkeypatch, tmp_path):
+    """The real reader, not the stand-in results: only the lookups are faked."""
+    path = tmp_path / "bca.xlsx"
+    bca_book({"Start Date": f"{SALE:%d/%m} 00:00"}).save(path)
+    monkeypatch.setattr(run, "check_export", lambda paths, filters, today, **kwargs: [
+        Result(car, "scored", 100) for car in load_export(paths, today)])
+
+    upload(site, path.read_bytes(), "bca.xlsx")
+
+    now = state(site)
+    assert now["job"]["error"] is None
+    assert now["session"]["auctions"] == ["BCA"]
+    every = now["cars"] + [car for group in now["others"] for car in group["cars"]]
+    assert [(car["reg"], car["auction"]) for car in every] == [("DE67XYZ", "BCA")]

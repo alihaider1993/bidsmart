@@ -6,13 +6,13 @@ KM_TO_MILES = 0.621371
 
 @dataclass(frozen=True, kw_only=True)
 class Car:
-    """One row of a Manheim export. None means the export left it blank."""
+    """One row of an auction export. None means the export does not say."""
 
     reg: str
     reg_date: date
     make: str
     model: str
-    odometer_warranted: bool
+    odometer_warranted: bool | None
     lot_no: str | None = None
     location: str | None = None
     event_date: date | None = None
@@ -32,6 +32,10 @@ class Car:
     services: int | None = None
     last_service: str | None = None
     vendor: str | None = None
+    # Defaults, so cars saved by an earlier version still load: they were all Manheim.
+    auction: str = "Manheim"
+    notes: tuple[str, ...] = ()  # BCA's declarations and additional information
+    service_history: bool = False  # the listing says there is some, whatever the count
 
     @property
     def gearbox(self) -> str | None:

@@ -338,3 +338,16 @@ def test_the_session_passes_the_check_on(tmp_path):
                         check=drops("1.2 SE Euro 6 5dr"), use_check=True)
 
     assert seen.price(CORSA).median == 9000
+
+
+@pytest.mark.parametrize("model", ["A150", "A180 D", "A200"])
+def test_bca_mercedes_names_are_searched_as_autotrader_has_them(model):
+    params = query(make_car(make="MERCEDES-BENZ", model=model))[1]
+
+    assert (params["make"], params["model"]) == ("Mercedes-Benz", "A Class")
+
+
+def test_bca_hybrid_fuel_and_other_makes_with_a_numbered_models():
+    params = query(make_car(make="AUDI", model="A3", fuel="Petrol/Electric"))[1]
+
+    assert (params["model"], params["fuel-type"]) == ("A3", "Petrol Hybrid")

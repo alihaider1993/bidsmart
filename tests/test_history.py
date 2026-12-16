@@ -1,3 +1,5 @@
+import json
+import pickle
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -134,3 +136,32 @@ def test_the_single_run_saved_by_the_earlier_version_becomes_a_session(tmp_path)
     (item,) = store.list(TODAY)
     assert (item["files"], item["read"]) == (["old.xlsx"], 4)
     assert store.import_single_run(tmp_path / "missing.pkl") is None
+
+
+def test_an_upload_lists_the_auction_of_every_car_read(store):
+    mixed = latest(TODAY)
+    mixed.results.append(Result(make_car(reg="B", auction="BCA"), "dropped"))
+
+    store.add(("a.xlsx", "b.xlsx"), mixed, MORNING)
+
+    assert store.list(TODAY)[0]["auctions"] == ["BCA", "Manheim"]
+
+
+def test_a_session_saved_before_auctions_were_recorded_is_manheim(store, tmp_path):
+    key = store.add(("a.xlsx",), latest(TODAY), MORNING)
+    path = tmp_path / "sessions" / f"{key}.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    del meta["auctions"]
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+    assert store.list(TODAY)[0]["auctions"] == ["Manheim"]
+
+
+def test_a_car_saved_before_auctions_were_recorded_is_manheim():
+    car = make_car()
+    for name in ("auction", "notes", "service_history"):
+        car.__dict__.pop(name)
+
+    old = pickle.loads(pickle.dumps(car))
+
+    assert (old.auction, old.notes, old.service_history) == ("Manheim", (), False)

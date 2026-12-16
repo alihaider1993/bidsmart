@@ -260,3 +260,26 @@ def test_risk_checks_have_their_own_column(tmp_path):
 
     head, row = list(openpyxl.load_workbook(path)["Not graded"].iter_rows(values_only=True))[:2]
     assert dict(zip(head, row))["Check before bidding"] == "High: Corrosion seen. Check: Underside"
+
+
+def test_every_car_list_says_which_auction(tmp_path):
+    drop = Result(make_car(reg="D", auction="BCA"), "dropped", reasons=["BCA says: non-runner"])
+
+    book = write(tmp_path, cars=[line("A")], dropped=[drop])
+
+    for name, reg, auction in (("Shortlist", "A", "Manheim"), ("Dropped", "D", "BCA")):
+        sheet = rows(book[name])
+        row = next(row for row in sheet if row[0] == reg)
+        assert row[sheet[0].index("Auction")] == auction, name
+
+
+@pytest.mark.parametrize("extra, auction", [({"auction": "BCA"}, "BCA"), ({}, "Manheim")])
+def test_my_picks_file_says_which_auction(tmp_path, extra, auction):
+    card = {"sale": None, "reg": "AB13CDE", "name": "A", "year": 2013, "miles": 1, "grade": 2,
+            "lot": None, "place": None, "max_bid": 1, "sell": 2, "mot_expiry": None, **extra}
+    path = tmp_path / "picks.xlsx"
+
+    write_picks([{"card": card, "time": "", "in_calendar": False}], path)
+
+    head, row = openpyxl.load_workbook(path).active.iter_rows(values_only=True)
+    assert dict(zip(head, row))["Auction"] == auction

@@ -1,7 +1,7 @@
 """The pipeline: load the export, filter it, then check and score each car in parallel."""
 import operator
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
@@ -11,8 +11,8 @@ from langgraph.types import Send
 
 from bidsmart.dvla import DvlaAuthError, DvlaResult
 from bidsmart.dvsa import DvsaAuthError, DvsaResult, MotTest
-from bidsmart.filters import Filters, exclusion_reason, repeat_listings
-from bidsmart.loader import load_export
+from bidsmart.filters import Filters, carry_warnings, exclusion_reason, repeat_listings
+from bidsmart.loader import NotAnExport, load_export
 from bidsmart.models import Car
 from bidsmart.scorer import load_rules, score_car, use_mot_mileage
 
@@ -59,7 +59,10 @@ def run_pipeline(
     def load(state: State) -> dict:
         to_check, filtered = [], []
         paths = path if isinstance(path, list) else [path]
-        listed = [car for each in paths for car in load_export(each)][:limit]
+        listed = [car for each in paths for car in load_export(each, today)][:limit]
+        if len({car.auction for car in listed}) > 1:
+            raise NotAnExport("Upload Manheim files or BCA files, not both together.")
+        listed = carry_warnings(listed)
         repeats = repeat_listings(listed, today)
         for position, car in enumerate(listed):
             reason = repeats.get(position) or exclusion_reason(car, filters, today)
@@ -80,6 +83,9 @@ def run_pipeline(
         history = _safely(dvsa, car.reg, DvsaResult, "MOT history check failed")
         car, notes = use_mot_mileage(car, registration, history)
         assessment = score_car(car, registration, history, today, rules)
+        # DVLA is taken as right: where it disagrees (and is flagged), show its colour.
+        if registration.colour and car.colour and registration.colour not in car.colour:
+            car = replace(car, colour=registration.colour)
         result = Result(car, assessment.status, assessment.score,
                         assessment.reasons, notes + assessment.flags, history.tests)
         return {"results": [(state["position"], result)]}

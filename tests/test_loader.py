@@ -3,7 +3,7 @@ from datetime import date
 import openpyxl
 import pytest
 
-from bidsmart.loader import NotAManheimExport, load_export
+from bidsmart.loader import NotAnExport, load_export
 
 HEADERS = [
     "Lot No", "Location", "Event date", "Manufacturer", "Model", "Derivative", "Engine",
@@ -101,7 +101,7 @@ def test_colour_drops_trim_and_is_upper_case(tmp_path):
 def test_missing_reg_column_is_not_an_export(tmp_path):
     headers = [name for name in HEADERS if name != "Reg No."]
 
-    with pytest.raises(NotAManheimExport, match="Reg No."):
+    with pytest.raises(NotAnExport, match="Reg No."):
         load_export(export(tmp_path, headers=headers))
 
 
@@ -109,12 +109,12 @@ def test_file_that_is_not_a_workbook_is_not_an_export(tmp_path):
     path = tmp_path / "notes.xlsx"
     path.write_text("not a spreadsheet")
 
-    with pytest.raises(NotAManheimExport):
+    with pytest.raises(NotAnExport):
         load_export(path)
 
 
 def test_row_without_a_reg_is_reported_not_skipped(tmp_path):
-    with pytest.raises(NotAManheimExport, match="row 5"):
+    with pytest.raises(NotAnExport, match="row 5"):
         load_export(export(tmp_path, {}, {"Reg No.": ""}))
 
 

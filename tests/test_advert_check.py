@@ -51,3 +51,12 @@ def test_no_adverts_means_no_call():
 
     assert check_adverts(CAR, [], claude) == []
     assert claude.asked == []
+
+
+def test_bca_note_text_is_never_sent():
+    claude = FakeClaude()
+    car = make_car(auction="BCA", notes=("NOTE-XYZ",))
+
+    check_adverts(car, ADVERTS, claude)
+
+    assert "NOTE-XYZ" not in claude.asked[0]

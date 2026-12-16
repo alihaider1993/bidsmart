@@ -7,7 +7,9 @@ import pytest
 from bidsmart.dvla import DvlaAuthError
 from bidsmart.filters import Filters
 from bidsmart.graph import run_pipeline
+from bidsmart.loader import NotAnExport
 from tests.factories import TODAY, make_dvla, make_dvsa
+from tests.test_bca import bca_book
 from tests.test_loader import HEADERS, ROW
 
 
@@ -187,3 +189,54 @@ def test_two_files_are_read_as_one_run_in_file_order(tmp_path):
     assert [r.car.reg for r in results] == ["AA00AAA", "AA01AAA", "ZZ99ZZZ", "AA00AAA"]
     assert [r.status for r in results] == ["scored", "scored", "scored", "filtered"]
     assert "listed again" in results[3].reasons[0]
+
+
+@pytest.mark.parametrize("listed, shown, flags", [
+    ("BLUE", "GREY", ["Colour differs: listed BLUE, DVLA says GREY"]),
+    ("Magnetic Grey", "MAGNETIC GREY", [])])
+def test_dvla_colour_wins_when_the_listing_disagrees(tmp_path, listed, shown, flags):
+    (result,) = run(export(tmp_path, {"Colour (Trim)": listed}))
+
+    assert (result.car.colour, result.flags) == (shown, flags)
+
+
+def bca_file(tmp_path, name, *changes):
+    path = tmp_path / name
+    bca_book(*changes).save(path)
+    return path
+
+
+def test_manheim_and_bca_files_cannot_be_uploaded_together(tmp_path):
+    asked = []
+    files = [export(tmp_path, {}), bca_file(tmp_path, "bca.xlsx", {})]
+
+    with pytest.raises(NotAnExport, match="not both"):
+        run(files, dvla=asked.append)
+
+    assert asked == []  # refused before any car is looked up
+
+
+def test_two_bca_files_are_read_as_one_run(tmp_path):
+    files = [bca_file(tmp_path, "a.xlsx", {}),
+             bca_file(tmp_path, "b.xlsx", {"Registration Number": "AB12 CDE"})]
+
+    assert [r.car.reg for r in run(files)] == ["DE67XYZ", "AB12CDE"]
+
+
+@pytest.mark.parametrize("sales", [("16/12 00:00", "18/12 00:00"), ("18/12 00:00", "16/12 00:00")])
+def test_a_repeat_listing_does_not_lose_the_other_ones_damage(tmp_path, sales):
+    files = [bca_file(tmp_path, "a.xlsx", {"Start Date": sales[0], "Declarations": "Salvaged Vehicle"}),
+             bca_file(tmp_path, "b.xlsx", {"Start Date": sales[1]})]
+
+    (kept,) = [r for r in run(files) if r.status != "filtered"]
+
+    assert kept.status == "dropped" and "BCA says: salvaged vehicle" in kept.reasons
+
+
+def test_a_repeat_manheim_listing_keeps_the_write_off_marker(tmp_path):
+    path = export(tmp_path, {"Event date": "18/12/2026", "VCar": "Yes CAT N"},
+                  {"Event date": "11/12/2026"})
+
+    (kept,) = [r for r in run(path) if r.status != "filtered"]
+
+    assert "Write-off marker: Yes CAT N" in kept.reasons
