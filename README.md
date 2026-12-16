@@ -10,7 +10,15 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 | **Output** | Up to 100 cars, each with a maximum bid based on AutoTrader asking prices |
 | **Stack** | Python 3.12, LangGraph, Claude Sonnet 5.5, Playwright, openpyxl, plain HTML, CSS and JavaScript |
 
-**Contents:** [About](#about) · [Screenshots](#screenshots) · [The problem](#the-problem) · [Using it](#using-it) · [Workflow](#workflow) · [Agentic process](#agentic-process) · [Rules](#the-rules) · [Install](#install-on-the-dealers-pc) · [Development](#set-up-for-development) · [Limits](#limits)
+**Contents:** [The problem](#the-problem) · [About](#about) · [Screenshots](#screenshots) · [Using it](#using-it) · [Workflow](#workflow) · [Agentic process](#agentic-process) · [Rules](#the-rules) · [Install](#install-on-the-dealers-pc) · [Development](#set-up-for-development) · [Limits](#limits)
+
+## The problem
+
+Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
+
+British Car Auctions (BCA) and Manheim both let a buyer filter the cars on offer by make and model, then download the results as an Excel sheet. The dealer uses that to search for **hot-selling cars with the most potential for profit**: cars that resell quickly and leave room between the price paid and the price they sell for.
+
+BidSmart starts from that sheet and does in one run what was done car by car.
 
 ## About
 
@@ -32,14 +40,6 @@ For each car worth considering it:
 | **Claude would bid** | Claude thinks some matches are a different version of the car |
 
 If AutoTrader has no similar car, the price is marked missing and you can type your own. The estimate is based on **asking prices, not completed sales**.
-
-## The problem
-
-Thousands of cars are listed on auction websites every week, and a dealer can only bid on a few. Reviewing each car by hand, including cross-checking its MOT history, was slow and repetitive, and most of that time went on cars that were never worth bidding on.
-
-British Car Auctions (BCA) and Manheim both let a buyer filter the cars on offer by make and model, then download the results as an Excel sheet. The dealer uses that to search for **hot-selling cars with the most potential for profit**: cars that resell quickly and leave room between the price paid and the price they sell for.
-
-BidSmart starts from that sheet and does in one run what was done car by car.
 
 ## Screenshots
 
