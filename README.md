@@ -1,6 +1,6 @@
 # BidSmart
 
-Tells a used car dealer which cars in a Manheim or BCA auction export are worth bidding on, and the most to bid on each.
+Tells a used car dealer which cars in a Manheim or BCA auction export are worth bidding on, checks what similar cars are selling for on AutoTrader to estimate each selling price, and gives the most to bid on each.
 
 Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the page open in a web browser.
 
@@ -10,7 +10,28 @@ Built for ZAK Motors (Windsor). It runs on the dealer's own Windows PC, with the
 | **Output** | Up to 100 cars, each with a maximum bid based on AutoTrader asking prices |
 | **Stack** | Python 3.12, LangGraph, Claude Sonnet 5.5, Playwright, openpyxl, plain HTML, CSS and JavaScript |
 
-**Contents:** [Screenshots](#screenshots) · [The problem](#the-problem) · [Using it](#using-it) · [Workflow](#workflow) · [Agentic process](#agentic-process) · [Rules](#the-rules) · [Install](#install-on-the-dealers-pc) · [Development](#set-up-for-development) · [Limits](#limits)
+**Contents:** [About](#about) · [Screenshots](#screenshots) · [The problem](#the-problem) · [Using it](#using-it) · [Workflow](#workflow) · [Agentic process](#agentic-process) · [Rules](#the-rules) · [Install](#install-on-the-dealers-pc) · [Development](#set-up-for-development) · [Limits](#limits)
+
+## About
+
+A used car dealer makes money on the gap between what a car costs at auction and what it sells for afterwards. BidSmart works out that gap before the sale, for a whole auction export at once.
+
+For each car worth considering it:
+
+1. **Checks the car.** DVLA and DVSA MOT history are used to drop write-offs, export markers, wrong mileages and, for BCA, serious damage notes.
+2. **Finds similar cars on AutoTrader.** Same make and model, within one year and 10,000 miles of the auction car, searched from the dealer's postcode. Sponsored adverts and other models are ignored.
+3. **Estimates the selling price.** It takes the 5 closest matches (engine and trim first, then year and mileage), uses their middle (median) asking price, and takes 5% off, because cars usually sell for less than asked.
+4. **Works backwards to a max bid.** Selling price, less the profit target, buyer fee, transport and preparation, with VAT allowed for.
+5. **Says what to look at.** Claude reads the MOT history and writes what to inspect before bidding.
+
+| It shows | Meaning |
+|---|---|
+| **Sells £3,609** | The estimated selling price from AutoTrader |
+| **Bid up to £2,049** | The most to pay at auction and still make the profit target |
+| **Few similar adverts** | Fewer than 5 matches, so treat the estimate with care |
+| **Claude would bid** | Claude thinks some matches are a different version of the car |
+
+If AutoTrader has no similar car, the price is marked missing and you can type your own. The estimate is based on **asking prices, not completed sales**.
 
 ## The problem
 
